@@ -9,6 +9,14 @@ them to a specific web framework.
 
 Part of the [tpt-construction](../../README.md) workspace.
 
+## Status
+
+Intentionally scaffolding: this crate provides serializable types and
+transport-free rules, not a server. The workspace's HTTP surface is the
+hand-rolled `tpt serve` example (`examples/tpt`). A production API should live in
+its own service crate that depends on these types. The crate does not grow its
+own web framework or database layer.
+
 ## Features
 
 - `AuthToken`: bearer token with subject, issued/expiry timestamps (ISO 8601)

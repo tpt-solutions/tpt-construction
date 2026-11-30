@@ -6,6 +6,21 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `parse_model_json`, `takeoff_summary` and `gltf_json`: pure-Rust helpers over
+  the neutral model's JSON form.
+- `takeoff_json` and `export_gltf_json` `#[wasm_bindgen]` exports (behind `js`).
+
+### Changed
+
+- Crate description narrowed to what is actually exposed; CPM scheduling and
+  clash detection are not part of the WASM surface.
+
+### Removed
+
+- The `web` feature, which was a dead alias for `js`.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added
@@ -18,6 +33,5 @@ All notable changes to this crate are documented here. Format based on
 - `WasmResult<T>` serializable result envelope with `ok` and `err`
   constructors.
 - `js` feature (default) with the `parse_ifc` `#[wasm_bindgen]` export that
-  converts IFC text into the neutral project model as JSON, plus the `web`
-  feature alias; both are optional so native consumers can build with
-  `--no-default-features`.
+  converts IFC text into the neutral project model as JSON; optional so native
+  consumers can build with `--no-default-features`.

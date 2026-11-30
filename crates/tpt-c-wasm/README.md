@@ -21,10 +21,16 @@ Part of the [tpt-construction](../../README.md) workspace.
   `Mesh`, `Point3`, `Vec3`) and glTF `export`.
 - `WasmResult<T>`: a serializable ok/value/error envelope for crossing the
   WASM boundary with `WasmResult::ok` and `WasmResult::err`.
-- `js` feature (enabled by default): `parse_ifc(source) -> Result<JsValue,
-  JsValue>` `#[wasm_bindgen]` export that turns IFC text into the neutral
-  project model as JSON; the `web` feature is an alias enabling the same
-  optional stack.
+- `parse_model_json`, `takeoff_summary` and `gltf_json`: pure-Rust helpers that
+  take the neutral model as a JSON string (available with or without `js`).
+- `js` feature (enabled by default) — `#[wasm_bindgen]` exports:
+  - `parse_ifc(source) -> JsValue`: IFC text to the neutral project model.
+  - `takeoff_json(model_json) -> JsValue`: per-element quantities (net and gross,
+    base units) as an array.
+  - `export_gltf_json(model_json) -> String`: glTF 2.0 JSON for the model.
+
+CPM scheduling is available to Rust callers (`tpt_c_schedule`) but is not yet
+exposed to JavaScript.
 
 ## Usage
 
@@ -56,7 +62,7 @@ cargo build -p tpt-c-wasm --target wasm32-unknown-unknown
 
 ## Crate relationships
 
-- **Depends on:** `serde`, `tpt-c-core`, `tpt-c-ifc`, `tpt-c-model`, `tpt-c-quantities`, `tpt-c-schedule`, `tpt-c-geometry`, `tpt-c-gltf`; optional `wasm-bindgen`, `serde-wasm-bindgen`, `web-sys`.
+- **Depends on:** `serde`, `serde_json`, `tpt-c-core`, `tpt-c-ifc`, `tpt-c-model`, `tpt-c-quantities`, `tpt-c-schedule`, `tpt-c-geometry`, `tpt-c-gltf`; optional `wasm-bindgen`, `serde-wasm-bindgen`, `web-sys`.
 - **Used by:** `examples/wasm-browser-demo` (consumes `tpt_c_wasm::WasmResult` and the re-exported engines).
 
 ## Minimum supported Rust version
