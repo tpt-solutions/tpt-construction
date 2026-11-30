@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Worksheet cell references were off by one column (the first column was written as
+  `r="1"` and every later column shifted left). Column labels are now 1-based.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

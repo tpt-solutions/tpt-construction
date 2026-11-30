@@ -390,4 +390,290 @@ mod tests {
             Quantity::Length(Length::from_feet(20.0))
         );
     }
+
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1e-9,
+            "expected {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn new_project_defaults_to_masterformat_and_is_empty() {
+        let p = Project::new(ProjectId::nil(), "Empty");
+        assert_eq!(p.name, "Empty");
+        assert_eq!(p.default_system, ClassificationSystem::MasterFormat);
+        assert!(p.sites.is_empty());
+        assert!(p.elements.is_empty());
+        assert_eq!(p.element_count(), 0);
+        assert!(p.element(IdFactory::element()).is_none());
+    }
+
+    #[test]
+    fn element_lookup_finds_only_the_matching_id() {
+        let mut p = Project::new(ProjectId::nil(), "Lookup");
+        let wanted = IdFactory::element();
+        let other = IdFactory::element();
+        p.add_element(Element::new(other, "Slab-A", "Slab"));
+        p.add_element(Element::new(wanted, "Column-1", "Column"));
+        assert_eq!(p.element_count(), 2);
+        assert_eq!(p.element(wanted).unwrap().name, "Column-1");
+        assert_eq!(p.element(other).unwrap().name, "Slab-A");
+        assert!(p.element(IdFactory::element()).is_none());
+    }
+
+    #[test]
+    fn category_filter_is_exact_and_preserves_order() {
+        let mut p = Project::new(ProjectId::nil(), "Filter");
+        p.add_element(Element::new(IdFactory::element(), "W1", "Wall"));
+        p.add_element(Element::new(IdFactory::element(), "S1", "Slab"));
+        p.add_element(Element::new(IdFactory::element(), "W2", "Wall"));
+        let names: Vec<&str> = p
+            .elements_of_category("Wall")
+            .map(|e| e.name.as_str())
+            .collect();
+        assert_eq!(names, ["W1", "W2"]);
+        assert_eq!(p.elements_of_category("wall").count(), 0);
+        assert_eq!(p.elements_of_category("Roof").count(), 0);
+    }
+
+    #[test]
+    fn element_builders_populate_every_field() {
+        let id = IdFactory::element();
+        let external = ExternalId::IfcGuid("0YvctVUKr0kugbFTf53O9L".to_string());
+        let e = Element::new(id, "Wall-A", "Wall")
+            .in_storey("L2")
+            .classified(Classification::new(
+                ClassificationSystem::Uniclass,
+                "Ss_25_10_30",
+            ))
+            .with_external_id(external.clone())
+            .with_layer("Brick", Length::from_meters(0.1))
+            .with_layer("Insulation", Length::from_meters(0.05))
+            .with_property_set(
+                PropertySet::new("Pset_WallCommon")
+                    .with("IsExternal", PropertyValue::Boolean(true)),
+            )
+            .with_quantity_set(QuantitySet::new("BaseQuantities"));
+
+        assert_eq!(e.id(), id);
+        assert_eq!(e.storey_id.as_deref(), Some("L2"));
+        assert_eq!(e.classification.as_ref().unwrap().code, "Ss_25_10_30");
+        assert_eq!(e.external_id, Some(external));
+        assert_eq!(e.material_layers.len(), 2);
+        assert_eq!(e.material_layers[1].material, "Insulation");
+        assert_close(e.material_layers[0].thickness.meters(), 0.1);
+        assert_eq!(e.property_sets[0].name, "Pset_WallCommon");
+        assert_eq!(e.quantity_sets[0].name, "BaseQuantities");
+    }
+
+    #[test]
+    fn property_set_keeps_members_in_order() {
+        let ps = PropertySet::new("Pset_Test")
+            .with("Label", PropertyValue::Text("A".into()))
+            .with("Rating", PropertyValue::Number(2.5))
+            .with("Flag", PropertyValue::Boolean(false));
+        assert_eq!(ps.properties.len(), 3);
+        assert_eq!(ps.properties[0].name, "Label");
+        assert_eq!(ps.properties[1].value, PropertyValue::Number(2.5));
+        assert_eq!(ps.properties[2].value, PropertyValue::Boolean(false));
+    }
+
+    #[test]
+    fn base_value_converts_each_quantity_to_canonical_unit() {
+        assert_close(
+            Quantity::Length(Length::from_feet(20.0)).base_value(),
+            6.096,
+        );
+        assert_close(Quantity::Length(Length::from_meters(3.5)).base_value(), 3.5);
+        assert_close(
+            Quantity::Area(Area::from_square_meters(12.5)).base_value(),
+            12.5,
+        );
+        assert_close(
+            Quantity::Volume(Volume::from_cubic_yards(1.0)).base_value(),
+            0.9144_f64.powi(3),
+        );
+        assert_close(Quantity::Count(Count::from_each(4.0)).base_value(), 4.0);
+        assert_close(
+            Quantity::Mass(Mass::from_kilograms(250.0)).base_value(),
+            250.0,
+        );
+        assert_close(
+            Quantity::Duration(Duration::from_days(2.0)).base_value(),
+            48.0,
+        );
+    }
+
+    #[test]
+    fn quantity_serializes_with_type_tag_and_round_trips() {
+        let q = Quantity::Mass(Mass::from_kilograms(12.0));
+        let value = serde_json::to_value(q).unwrap();
+        assert_eq!(value["type"], "mass");
+        assert_close(value["value"].as_f64().unwrap(), 12.0);
+        let back: Quantity = serde_json::from_value(value).unwrap();
+        assert_eq!(back, q);
+    }
+
+    #[test]
+    fn property_value_round_trips_every_variant() {
+        let values = [
+            PropertyValue::Text("concrete".into()),
+            PropertyValue::Number(-0.125),
+            PropertyValue::Boolean(true),
+        ];
+        for v in values {
+            let json = serde_json::to_string(&v).unwrap();
+            let back: PropertyValue = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, v);
+        }
+        let text = serde_json::to_value(PropertyValue::Text("x".into())).unwrap();
+        assert_eq!(text, serde_json::json!({"type": "text", "value": "x"}));
+    }
+
+    #[test]
+    fn unknown_property_value_tag_is_rejected() {
+        let json = serde_json::json!({"type": "date", "value": "2026-01-01"});
+        assert!(serde_json::from_value::<PropertyValue>(json).is_err());
+    }
+
+    #[test]
+    fn element_json_omits_empty_optionals() {
+        let e = Element::new(IdFactory::element(), "Bare", "Beam");
+        let value = serde_json::to_value(&e).unwrap();
+        let object = value.as_object().unwrap();
+        for key in [
+            "storey_id",
+            "material_layers",
+            "property_sets",
+            "quantity_sets",
+            "classification",
+            "external_id",
+        ] {
+            assert!(!object.contains_key(key), "unexpected key {key}");
+        }
+        let back: Element = serde_json::from_value(value).unwrap();
+        assert_eq!(back, e);
+    }
+
+    #[test]
+    fn fully_populated_element_round_trips_through_json() {
+        let e = Element::new(IdFactory::element(), "Slab-2", "Slab")
+            .in_storey("L1")
+            .classified(
+                Classification::new(ClassificationSystem::MasterFormat, "03 30 00")
+                    .with_title("Cast-in-place concrete"),
+            )
+            .with_external_id(ExternalId::RevitId("123456".into()))
+            .with_layer("Concrete", Length::from_meters(0.2))
+            .with_property_set(
+                PropertySet::new("Pset_SlabCommon")
+                    .with("LoadBearing", PropertyValue::Boolean(true))
+                    .with("Grade", PropertyValue::Text("C32".into())),
+            )
+            .with_quantity_set(
+                QuantitySet::new("BaseQuantities")
+                    .with(
+                        "GrossVolume",
+                        Quantity::Volume(Volume::from_cubic_meters(14.5)),
+                    )
+                    .with("Count", Quantity::Count(Count::from_each(1.0))),
+            );
+        let json = serde_json::to_string(&e).unwrap();
+        let back: Element = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, e);
+    }
+
+    #[test]
+    fn external_id_variants_round_trip() {
+        let ids = [
+            ExternalId::IfcGuid("guid".into()),
+            ExternalId::RevitId("rev".into()),
+            ExternalId::CostCode("03 30 00".into()),
+            ExternalId::AssetTag("TAG-1".into()),
+            ExternalId::Other("misc".into()),
+        ];
+        for id in ids {
+            let json = serde_json::to_string(&id).unwrap();
+            let back: ExternalId = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, id);
+        }
+    }
+
+    #[test]
+    fn groupings_and_containers_round_trip_through_json() {
+        let wall = IdFactory::element();
+        let slab = IdFactory::element();
+        let storey = Storey {
+            id: "L1".into(),
+            name: "Level 1".into(),
+            elevation: Length::from_meters(0.0),
+            elements: vec![wall, slab],
+        };
+        let project = Project {
+            id: ProjectId::nil(),
+            name: "Tower".into(),
+            default_system: ClassificationSystem::OmniClass,
+            sites: vec![Site {
+                id: "SITE".into(),
+                name: "Main".into(),
+                buildings: vec![Building {
+                    id: "B1".into(),
+                    name: "Block A".into(),
+                    storeys: vec![storey],
+                }],
+                elements: vec![slab],
+            }],
+            elements: vec![
+                Element::new(wall, "W", "Wall"),
+                Element::new(slab, "S", "Slab"),
+            ],
+        };
+        let json = serde_json::to_string(&project).unwrap();
+        let back: Project = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, project);
+
+        let groupings = (
+            Assembly {
+                id: "A1".into(),
+                name: "Curtain unit".into(),
+                elements: vec![wall, slab],
+            },
+            Zone {
+                id: "Z1".into(),
+                name: "Lobby".into(),
+                gross_area: Some(Area::from_square_meters(80.0)),
+            },
+            System {
+                id: "SY1".into(),
+                name: "Supply air".into(),
+                system_type: "HVAC".into(),
+                elements: vec![wall],
+            },
+        );
+        let json = serde_json::to_string(&groupings).unwrap();
+        let back: (Assembly, Zone, System) = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, groupings);
+    }
+
+    #[test]
+    fn zone_without_gross_area_omits_the_key() {
+        let zone = Zone {
+            id: "Z2".into(),
+            name: "Store".into(),
+            gross_area: None,
+        };
+        let value = serde_json::to_value(&zone).unwrap();
+        assert!(!value.as_object().unwrap().contains_key("gross_area"));
+    }
+
+    #[test]
+    fn project_rejects_unknown_classification_system() {
+        let json = serde_json::json!({
+            "id": ProjectId::nil(),
+            "name": "Bad",
+            "default_system": "dewey",
+        });
+        assert!(serde_json::from_value::<Project>(json).is_err());
+    }
 }

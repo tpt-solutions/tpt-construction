@@ -11,6 +11,14 @@ migrations without tying domain logic to a database vendor.
 
 Part of the [tpt-construction](../../README.md) workspace.
 
+## Status
+
+Intentionally scaffolding: `Repository`, `MigrationRegistry` and `Migrator` are
+storage-agnostic traits and in-memory or JSON-file backends. PostgreSQL and
+SQLite drivers are deliberately not in this crate, so the workspace carries no
+database dependency. A deployment adds a crate that implements these traits
+against its database of choice.
+
 ## Features
 
 - `Repository<K, V>` trait: `get`, `insert`, `remove`, `contains`, `len`,

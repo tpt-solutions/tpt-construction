@@ -323,7 +323,8 @@ fn build_sheet_xml(sheet: &Sheet) -> String {
         let r = (r_idx + 1).to_string();
         let mut cells_xml = String::new();
         for (c_idx, cell) in row.cells.iter().enumerate() {
-            let c = column_label(c_idx as u16);
+            // `column_label` is 1-based (1 -> "A"); `c_idx` is 0-based.
+            let c = column_label((c_idx + 1) as u16);
             let ref_str = format!("{}{}", c, r);
             match cell {
                 Cell::Text(text) => {
@@ -481,6 +482,34 @@ mod tests {
             }
         }
 
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn column_labels_are_one_based() {
+        assert_eq!(column_label(1), "A");
+        assert_eq!(column_label(26), "Z");
+        assert_eq!(column_label(27), "AA");
+        assert_eq!(column_label(702), "ZZ");
+    }
+
+    #[test]
+    fn first_cell_reference_is_a1() {
+        let dir = std::env::temp_dir();
+        let path = dir.join("tpt_first_ref_test.xlsx");
+        write_estimate(&path, &sample_estimate()).unwrap();
+
+        let file = std::fs::File::open(&path).unwrap();
+        let mut zip = zip::ZipArchive::new(file).unwrap();
+        let mut xml = String::new();
+        std::io::Read::read_to_string(
+            &mut zip.by_name("xl/worksheets/sheet1.xml").unwrap(),
+            &mut xml,
+        )
+        .unwrap();
+        assert!(xml.contains("<c r=\"A1\""), "first cell must be A1");
+        assert!(xml.contains("<c r=\"B1\""), "second cell must be B1");
+        assert!(!xml.contains("<c r=\"1\""), "no bare row-number refs");
         let _ = std::fs::remove_file(&path);
     }
 

@@ -6,6 +6,12 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Unit tests for element lookup and filtering, builder coverage, base-unit
+  quantity conversion, serde round-trips of projects and elements, and
+  rejected unknown tags (16 tests).
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

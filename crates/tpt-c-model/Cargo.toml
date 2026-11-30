@@ -19,3 +19,6 @@ tpt-c-classification.workspace = true
 tpt-c-core.workspace = true
 tpt-c-ids.workspace = true
 tpt-c-units.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

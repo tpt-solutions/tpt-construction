@@ -1,13 +1,21 @@
 # tpt-c-events
 
-Domain events, event sourcing, projections and replay. Every meaningful mutation
-in the TPT domain is captured as a `DomainEvent` wrapped in a `StoredEvent`
+Domain events, event sourcing, projections and replay. A `DomainEvent` is
+wrapped in a `StoredEvent`
 envelope recording a monotonic sequence number, a unique event id, the actor, and
 an RFC 3339 timestamp. An `EventStore` is an append-only, content-addressed log
 that doubles as the system of record and the audit trail; `Projection`s derive
 read models by folding over the log and can be rebuilt at any time via `replay`.
 
 Part of the [tpt-construction](../../README.md) workspace.
+
+## Status
+
+This crate is a standalone event-sourcing library. Domain crates do not emit
+events yet; the current consumer is `examples/field-offline-sync`. Wiring events
+into a domain crate (for example `tpt-c-change` or `tpt-c-workflow`) is a
+separate, per-crate decision. Until then, describe event auditing as something
+the domain *can* record, not something it already does.
 
 ## Features
 
