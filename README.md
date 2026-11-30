@@ -314,7 +314,7 @@ Current direct dependencies (all `MIT OR Apache-2.0`):
 | `uuid` (v5/v7) | id generation in `tpt-c-core`, `tpt-c-ids` |
 | `zip` + `flate2` (`rust_backend`, no `zopfli`) | `.xlsx` writing in `tpt-c-xlsx` |
 | `quick-xml` | dev-dependency of `tpt-c-xlsx` (asserts the generated OOXML) |
-| `wasm-bindgen`, `serde-wasm-bindgen`, `web-sys` | optional, behind `tpt-c-wasm`'s `js` / `web` features |
+| `wasm-bindgen`, `serde-wasm-bindgen`, `web-sys` | optional, behind `tpt-c-wasm`'s `js` feature |
 
 `cargo deny check licenses` passes with no Apache-only crates left: the earlier
 transitive Apache-only crates (`zopfli` via `rust_xlsxwriter`, `ryu` via `csv`)
@@ -324,7 +324,7 @@ implementations in `tpt-c-csv` and `tpt-c-xlsx`.
 ### WebAssembly builds
 
 `tpt-c-wasm` re-exports the pure engines and gates the `wasm-bindgen` glue
-behind the `js` / `web` features (`js` is enabled by default):
+behind the `js` feature (enabled by default):
 
 ```bash
 cargo build -p tpt-c-wasm --target wasm32-unknown-unknown                        # with js glue

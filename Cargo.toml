@@ -61,6 +61,7 @@ members = [
      "examples/earthwork-cut-fill",
      "examples/tpt",
      "examples/wasm-browser-demo",
+     "examples/starter",
      "crates/tpt-c-wasm",
      "crates/tpt-c-api",
  ]
@@ -77,6 +78,10 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = "warn"
+# Library code returns `Result`; `unwrap`/`expect` are allowed in tests (see
+# clippy.toml). Operator-trait impls that must panic carry a local `allow`.
+unwrap_used = "warn"
+expect_used = "warn"
 
 [workspace.dependencies]
 # ---------------------------------------------------------------------------

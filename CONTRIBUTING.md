@@ -53,8 +53,19 @@ once to normalize the tree.
    optional feature. Copyleft is banned outright (`deny.toml` enforces
    this).
 5. **No unwrap/panic in library code.** Errors use `thiserror`; fallible
-   operations return `Result`. `.unwrap()` is acceptable only inside
-   `#[cfg(test)]` modules.
+   operations return `Result`. `.unwrap()` and `.expect()` are acceptable only
+   inside `#[cfg(test)]` modules. This is enforced mechanically:
+   `workspace.lints.clippy` sets `unwrap_used` and `expect_used` to `warn`, and
+   CI runs clippy with `-D warnings`. `clippy.toml` allows both in tests.
+   Operator-trait impls (`Add`/`Sub`) cannot return `Result`; they carry a
+   local `#[allow(clippy::expect_used)]` and a `# Panics` section, and the
+   checked method is documented as the alternative. Example binaries and
+   integration-test files opt out with a crate-level `allow`, since they are
+   demo or test code rather than library code.
+6. **Money is not `f64`.** `tpt-c-cost::Money` stores exact integer micro-units.
+   Clippy cannot ban the `f64` primitive, so this rule is enforced in review,
+   not by a lint. `tpt-c-earned-value::Amount` still uses `f64` and is a known
+   exception to migrate.
 
 ## Source file headers
 
@@ -66,7 +77,9 @@ Every `.rs` file under `crates/` and `examples/` starts with (see
 // SPDX-License-Identifier: MIT OR Apache-2.0
 ```
 
-The license workflow fails if the header is missing from line 1–2.
+The SPDX check is **not** part of `ci.yml`. It runs in the separate
+`.github/workflows/license.yml` workflow, which fails if the header is missing
+from line 1–2 of any `.rs` file under `crates/` or `examples/`.
 
 ## Adding a crate
 

@@ -248,25 +248,81 @@ Dual-licensed MIT OR Apache-2.0 · TPT Solutions
 
 ## Phase 11: Platform Review Follow-ups (2026-09-27)
 ### Bugs / correctness
-- [ ] Fix `tpt-c-gltf::to_json()` (`crates/tpt-c-gltf/src/lib.rs:332`) to return a `Result` instead of `.expect()`-panicking on non-finite (NaN/Infinity) vertex/accessor floats
-- [ ] Migrate `tpt-c-cost::Money` (`crates/tpt-c-cost/src/money.rs:16-21`) off raw `f64` to a fixed-point/integer-cents (or decimal crate) representation before the API stabilizes further
-- [ ] Remove the unused `tpt-c-csv` dependency from `crates/tpt-c-estimating/Cargo.toml` (manifest-level violation of "domain engines never depend on file formats"; no code actually uses it)
-- [ ] Make `crates/tpt-c-estimating/tests/e2e.rs`'s `golden_rates()` read `test-data/golden/rates.csv` directly instead of hardcoding matching values, so the fixture and test can't silently drift apart
-- [ ] Add a test that actually exercises/validates `test-data/golden/estimate.xlsx` (currently an unread static sample output)
-- [ ] Add `clippy.toml` `disallowed-methods`/`disallowed-types` entries to mechanically enforce "no unwrap/expect in lib code" and "no f64 for money" going forward
-- [ ] Document (in AGENTS.md/CONTRIBUTING.md) that SPDX header enforcement runs in a separate `.github/workflows/license.yml`, not inside `ci.yml`
-- [ ] Raise test coverage in the thinnest crates (≤2 `#[test]` fns): `tpt-c-assets`, `tpt-c-maintenance`, `tpt-c-model`, `tpt-c-space`, `tpt-c-twin`, `tpt-c-fm`, `tpt-c-geo`, `tpt-c-gltf`, `tpt-c-las`, `tpt-c-wasm` — prioritize the format-parser crates (`tpt-c-ifc`, `tpt-c-bcf`, `tpt-c-dxf`) given malformed-external-input risk
+- [x] Fix `tpt-c-gltf::to_json()` (`crates/tpt-c-gltf/src/lib.rs:332`) to return a `Result` instead of `.expect()`-panicking on non-finite (NaN/Infinity) vertex/accessor floats — now `Result<String, GltfError>`; `validate()` checks scales, translations and accessor bounds; a test covers an infinite dimension
+- [x] Migrate `tpt-c-cost::Money` (`crates/tpt-c-cost/src/money.rs:16-21`) off raw `f64` to a fixed-point/integer-cents (or decimal crate) representation before the API stabilizes further — stores exact `i64` micro-units (1e-6 of the major unit, so sub-cent rates stay exact); `new(f64)` and `scaled` round to the nearest micro-unit; `amount()` is now a lossy display view; overflowing sums return `CostError::AmountOverflow`. The serialized form changed from `amount` to `micros`
+- [x] Remove the unused `tpt-c-csv` dependency from `crates/tpt-c-estimating/Cargo.toml` (manifest-level violation of "domain engines never depend on file formats"; no code actually uses it) — moved to `[dev-dependencies]`, because `tests/e2e.rs` reads the golden rates through it; the library no longer depends on any file-format crate
+- [x] Make `crates/tpt-c-estimating/tests/e2e.rs`'s `golden_rates()` read `test-data/golden/rates.csv` directly instead of hardcoding matching values, so the fixture and test can't silently drift apart — the model is also loaded from `sample-model.json`, and `golden_model_json_matches_test_model` compares it with the in-code model. The old test rewrote the committed fixture on every run; it no longer does
+- [x] Add a test that actually exercises/validates `test-data/golden/estimate.xlsx` (currently an unread static sample output) — `golden_estimate_xlsx_matches_pipeline` reruns the CLI pipeline and compares the worksheet cell by cell (numbers to a relative 1e-9). It found a real bug: `tpt-c-xlsx` wrote the first column as `r="1"` and shifted every column one place left, because `column_label` is 1-based and the caller passed 0-based indices. Fixed, with regression tests
+- [x] Add `clippy.toml` `disallowed-methods`/`disallowed-types` entries to mechanically enforce "no unwrap/expect in lib code" and "no f64 for money" going forward — done with the lint route instead: `workspace.lints.clippy` sets `unwrap_used` and `expect_used` to `warn` (CI's `-D warnings` makes them fail), and `clippy.toml` allows both in tests. Clippy with `-D warnings` passes workspace-wide. Operator impls that must panic carry a documented local `allow`; examples and integration-test files opt out. "No f64 for money" cannot be a clippy rule (the `f64` primitive cannot be disallowed), so it is enforced in review and documented in CONTRIBUTING.md
+- [x] Document (in AGENTS.md/CONTRIBUTING.md) that SPDX header enforcement runs in a separate `.github/workflows/license.yml`, not inside `ci.yml` — documented in CONTRIBUTING.md ("Source file headers")
+- [x] Raise test coverage in the thinnest crates (≤2 `#[test]` fns): `tpt-c-assets`, `tpt-c-maintenance`, `tpt-c-model`, `tpt-c-space`, `tpt-c-twin`, `tpt-c-fm`, `tpt-c-geo`, `tpt-c-gltf`, `tpt-c-las`, `tpt-c-wasm` — prioritize the format-parser crates (`tpt-c-ifc`, `tpt-c-bcf`, `tpt-c-dxf`) given malformed-external-input risk
+  - Done: assets 11, maintenance 10, model 16, space 13, twin 12, fm 15, geo 18, las 22 tests (gltf and wasm already had 3 and 5). `tests/malformed_input.rs` in `tpt-c-ifc`, `tpt-c-bcf` and `tpt-c-dxf` runs every truncation, single-character deletion and stray-character substitution of a valid input and asserts no panic. That fuzzing found a real hang in `tpt-c-bcf`: end of input inside element content looped forever (`parse_text` consumed nothing). Fixed, with a regression test. The thin-crate work also fixed `tpt-c-las::read_las` panicking on inputs shorter than 4 bytes, an unbounded `Vec::with_capacity` from a corrupt point count, and wrong point-record base lengths for formats 1-3
 
 ### Architecture
-- [ ] Decide `tpt-c-events`'s status: either wire it into at least one domain crate (e.g. `tpt-c-change` or `tpt-c-workflow`) as a proof of the "event-first auditability" pattern, or update AGENTS.md/README to stop describing it as a current property
-- [ ] Decide and document whether `tpt-c-api`/`tpt-c-db` are meant to grow real HTTP/DB backends or stay intentionally as pluggable trait scaffolding
-- [ ] Expand `tpt-c-wasm`'s `#[wasm_bindgen]` surface to match its stated scope (currently only `parse_ifc` is JS-callable; takeoff/CPM/geometry/glTF export are Rust-only re-exports) — or narrow the Cargo.toml description to match reality
-- [ ] Remove or wire up the unused `web` feature flag in `tpt-c-wasm/Cargo.toml` (currently a dead alias for `js`)
+- [x] Decide `tpt-c-events`'s status: either wire it into at least one domain crate (e.g. `tpt-c-change` or `tpt-c-workflow`) as a proof of the "event-first auditability" pattern, or update AGENTS.md/README to stop describing it as a current property — decided: it stays a standalone library. Its README no longer claims that every mutation is recorded, and it has a Status section. Wiring it into a domain crate is a separate per-crate decision
+- [x] Decide and document whether `tpt-c-api`/`tpt-c-db` are meant to grow real HTTP/DB backends or stay intentionally as pluggable trait scaffolding — decided: they stay scaffolding (types and traits, with in-memory or JSON-file backends only). Their READMEs say so. Production HTTP or database code belongs in a deployment-specific crate
+- [x] Expand `tpt-c-wasm`'s `#[wasm_bindgen]` surface to match its stated scope (currently only `parse_ifc` is JS-callable; takeoff/CPM/geometry/glTF export are Rust-only re-exports) — or narrow the Cargo.toml description to match reality — partly both: `takeoff_json` and `export_gltf_json` are now JS-callable, with logic in testable pure-Rust helpers. CPM and geometry stay Rust-only, and the description says so
+- [x] Remove or wire up the unused `web` feature flag in `tpt-c-wasm/Cargo.toml` (currently a dead alias for `js`) — removed; the root README and crate docs are updated
 - [ ] Consider new crates for missing domain areas: `tpt-c-subcontractors` (prequalification, insurance tracking, sub-tier pay apps) and `tpt-c-procurement` (purchase orders, vendor/supplier management) — no existing crate needs reshaping to add these
 - [ ] Upgrade `tpt-c-geometry::detect_clashes` from AABB bounding-box overlap to real mesh/solid-level intersection, with a clash-issue lifecycle tied into `tpt-c-workflow`
 
 ### Adoption / usability
-- [ ] Add a crate-scaffolding tool (`cargo-generate` template or `scripts/new-crate.sh`) that generates a new `tpt-c-*` crate with SPDX header, Cargo.toml boilerplate, README/CHANGELOG shape, and workspace-members wiring in one step
+- [x] Add a crate-scaffolding tool (`cargo-generate` template or `scripts/new-crate.sh`) that generates a new `tpt-c-*` crate with SPDX header, Cargo.toml boilerplate, README/CHANGELOG shape, and workspace-members wiring in one step — `scripts/new-crate.sh <name> "<description>"`. Tested in a scratch copy; `check-workspace-members.sh` passes afterwards. The author still fills in `categories` and `keywords`
 - [ ] Fill cookbook gaps with recipes for: BIM/format crates (IFC/BCF/DXF/LAS/glTF), civil crates (earthwork/alignment), classification (MasterFormat/UniFormat/OmniClass/Uniclass), and facility-management crates (assets/maintenance/space/fm/twin)
-- [ ] Add an `examples/starter/` scaffold — a minimal runnable project (model + takeoff + estimate + one format import) meant to be cloned/renamed as a base for a real integration, distinct from the single-purpose demo examples
-- [ ] Improve the `tpt` CLI's own `--help` output so a user with only the compiled binary (no repo clone) gets meaningful guidance, not just the current 2-line usage string
+- [x] Add an `examples/starter/` scaffold — a minimal runnable project (model + takeoff + estimate + one format import) meant to be cloned/renamed as a base for a real integration, distinct from the single-purpose demo examples — `examples/starter` (in-code model, inline rates, optional IFC import, xlsx export); its README lists what to replace
+- [x] Improve the `tpt` CLI's own `--help` output so a user with only the compiled binary (no repo clone) gets meaningful guidance, not just the current 2-line usage string — `tpt --help`, `tpt help <command>` and `tpt <command> --help` document the commands, input formats, flags and endpoints. `tpt serve` without the feature now says how to enable it
+
+## Phase 12: tpt-bim / tpt-bim-qto Integration (2026-12-01)
+Both external repos (`tpt-solutions/tpt-bim`, local `tpt-bim-qto`) are design-only (spec.txt + todo.md, no code), so their requirements are folded in here. Constraints: no new git deps on tpt-strata/archon/math/erp-rust, pure Rust, WASM-compatible, MIT OR Apache-2.0, SPDX headers, README/CHANGELOG per crate, register new crates in `[workspace] members`.
+
+### Phase 12.1: Foundations
+- [ ] Add Kahan/fixed-point summation helpers for quantity aggregation (the `Money` fixed-point migration from Phase 11 is done; the `tpt-c-earned-value::Amount` f64 exception is still open)
+- [ ] Harden `tpt-c-ifc`: IFC2x3 and IFC4 entity coverage, `IfcRel*` relationship resolution (material, containment, openings, property definitions), malformed-input tests
+- [ ] Add parse performance benchmark for `tpt-c-ifc` (target: large IFC4 file parse speed tracked in README)
+- [ ] Add graph/adjacency layer (Contains / RelatesTo / DefinesBy) with string interning to `tpt-c-model` or new `tpt-c-graph`
+- [ ] Add fixtures: small NZ-style model with known quantities, IFC2x3 + IFC4 samples, 100,000-element mock-model generator
+
+### Phase 12.2: QTO query engine (from tpt-bim-qto)
+- [ ] New crate `tpt-c-qto-query`: in-house columnar tables with SUM/COUNT/GROUP BY and hash joins (replaces tpt-strata), lazy column materialisation
+- [ ] Project `tpt-c-model` (IfcWall, IfcMaterial, IfcOpeningElement, etc.) into query tables; pre-flatten relationship paths into join tables
+- [ ] Reusable wall-minus-openings deduction (openings > 1.0 m²); aggregate openings per wall BEFORE joining to avoid the double-count in the spec's sample SQL; material-validity precondition
+- [ ] Carry source IFC GUIDs on every aggregated total (traceability) in `tpt-c-quantities` results, with a traceability test
+- [ ] Floating-point drift test and benchmark (target: 100k-element model aggregate query < 50 ms)
+
+### Phase 12.3: Rules and export
+- [ ] New crate `tpt-c-qto-rules-nz`: versioned parameterised rule templates with standard reference (confirm NZS 4102 edition); NRM2 / UniFormat / MasterFormat mapping via `tpt-c-classification`
+- [ ] First 10 rules: earthworks cut, earthworks fill, concrete m³ by grade (x2), formwork m² by surface type (x2), finishes (x2), net wall volume and net concrete volume with openings deducted — each with an expected-quantity test
+- [ ] New crate `tpt-c-qto-export`: CSV/JSON purchase-order line items (generic schema first; confirm tpt-erp-rust ingestion schema), HTML takeoff report listing contributing GUIDs; PDF later
+- [ ] End-to-end milestone test: load IFC -> run NZ rule -> export JSON -> validate against schema
+- [ ] Add `tpt qto` CLI subcommand and a cookbook recipe
+
+### Phase 12.4: Geometry and spatial (from tpt-bim)
+- [ ] Extract IFC representations into meshes (extruded solids, B-Rep, mapped items) and tessellate
+- [ ] Opening/boolean subtraction for walls and slabs (CSG evaluation for parametric objects)
+- [ ] BVH/octree spatial index in `tpt-c-geometry` (query + build; multi-threaded optional)
+- [ ] Mesh-level clash detection plus line-of-sight and clearance analysis (supersedes the Phase 11 clash item); clash -> `tpt-c-workflow` issue lifecycle -> `tpt-c-bcf` topics
+- [ ] Defer: GPU (wgpu) clash detection pending dependency/licence review
+- [ ] Milestone: clash detection on 100,000 elements in < 5 s
+
+### Phase 12.5: Compliance verification (from tpt-bim)
+- [ ] New crate `tpt-c-verify`: predicate/constraint rule engine over `tpt-c-model` (not a full theorem prover), versioned rule metadata
+- [ ] NZBC Clause E2 (External Moisture) and F6 (Safety from Falling) rule sets
+- [ ] Compliance report with audit trail via `tpt-c-events`/`tpt-c-core` audit metadata
+- [ ] Add `tpt verify` CLI subcommand and a cookbook recipe
+
+### Phase 12.6: Surface and housekeeping
+- [ ] Expose QTO, verify and glTF via `tpt-c-wasm` `#[wasm_bindgen]` bindings (ties to Phase 11 wasm item)
+- [ ] glTF viewer example (browser) consuming `tpt-c-gltf` output
+- [ ] Update README, AGENTS.md (crate count), and architecture docs; decide naming (`tpt-qto` vs `tpt-bim-qto`) and align licence wording in both source specs (spec says MIT-only; decided MIT OR Apache-2.0)
+- [ ] Archive/redirect the `tpt-bim` and `tpt-bim-qto` repos once content is migrated
+
+### Follow-ups found while working Phase 11
+- [ ] `cargo deny check advisories` fails on `zip` 4.6.1 (RUSTSEC-2026-0367 and RUSTSEC-2026-0368). The lockfile entry is unchanged from `master`, so this predates Phase 11. The only fix is `zip` >= 9.0.0, and zip 9 needs Rust 1.89, above the workspace MSRV of 1.82. Decide between raising the MSRV or adding a reasoned, dated ignore in `deny.toml`. The affected paths are `ZipArchive::extract` and symlink handling. This workspace only writes archives (`tpt-c-xlsx`) and reads the golden workbook, so exposure looks low, but that call is for a human to make
+- [ ] Migrate `tpt-c-earned-value::Amount` off `f64` (same treatment as `Money`). It is still a known exception to the "no f64 for money" rule in CONTRIBUTING.md
+- [ ] `tpt-c-xlsx` writes text cells as `t="str"` (the formula-string type) with no formula. Strict OOXML expects shared strings or `inlineStr` for constant text. Verify in Excel before changing, because the generated file is currently tested only for structure
+- [ ] Cargo reports unused `[workspace.dependencies]` entries (`calamine`, `tpt-c-bcf`, `tpt-c-change`, `tpt-c-db`, and others). Cosmetic, but it adds warning noise to every build
+- [ ] Verify and fix LAS header min/max order in `tpt-c-las` (around `src/lib.rs:179`). The reported suspicion is that the ASPRS spec stores Max X, Min X, Max Y, Min Y, Max Z, Min Z; the code reads them the other way. Untested. Confirm against the spec before changing
+- [ ] `tpt-c-las` classification byte (around `src/lib.rs:208`) is used unmasked. LAS 1.4 uses bits 5-7 as flags (withheld, synthetic, key-point), so those points would report a class above 31. Mask to 5 bits. Also: `LasError::InvalidNumber` is never produced; `approximate_volume` documents "point count times cell volume" but returns the bounding-box volume; a record length smaller than the point format needs is not rejected
+- [ ] `tpt-c-geo` rotation sign (around `src/lib.rs:115-132`): the docs say "clockwise from true north", but the code appears to rotate points the other way. Not asserted in tests. Confirm the convention and fix the doc or the code
+- [ ] `tpt-c-geo::Crs` has `name: &'static str`, so `Deserialize` only works for static strings and cannot read runtime input. Switch to an owned `String`
+- [ ] Doc-accuracy issues reported by test-writing agents, none of them tested: `tpt-c-twin` `TwinState::latest_for` returns the last-pushed reading, not the greatest timestamp (the name suggests timestamp order); `tpt-c-model` `Project::elements` is documented as indexed by id but is a Vec with linear search, and `add_element` does not reject duplicate ids; `NamedQuantity` doc mentions a classification code the struct lacks; `Quantity::base_value` says SI base units but Duration is in hours; `tpt-c-space` `SpaceInventory` says "keyed by id" with no uniqueness check; `tpt-c-maintenance` `WorkOrder::history` is documented as append-only but the field is pub and mutable; space and model accept NaN and negative areas, and serde_json cannot serialize NaN
