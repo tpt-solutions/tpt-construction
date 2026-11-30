@@ -10,6 +10,11 @@ All notable changes to this crate are documented here. Format based on
 
 - Unit tests for the site-grid transforms (known arc lengths, origin, rotation invariants, geo/local round trips, agreement with haversine at site scale) and for serde formats (16 tests).
 
+### Fixed
+
+- Grid rotation is clockwise from true north, as documented. The previous sign was reversed.
+- Crs.name is a Cow so Deserialize accepts runtime strings; Crs is no longer Copy.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

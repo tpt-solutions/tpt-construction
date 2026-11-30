@@ -14,30 +14,31 @@ use serde::{Deserialize, Serialize};
 const EARTH_RADIUS_M: f64 = 6_371_008.8;
 
 /// A coordinate reference system, identified by EPSG code.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Crs {
     /// EPSG numeric code (e.g. 4326 for WGS84).
     pub epsg: u32,
-    /// Human-readable name.
-    pub name: &'static str,
+    /// Human-readable name. A `Cow` keeps the `const` constructors while still
+    /// letting `Deserialize` read names from runtime input.
+    pub name: std::borrow::Cow<'static, str>,
 }
 
 impl Crs {
     /// WGS84 geographic CRS (EPSG:4326).
     pub const WGS84: Crs = Crs {
         epsg: 4326,
-        name: "WGS 84",
+        name: std::borrow::Cow::Borrowed("WGS 84"),
     };
     /// Web Mercator (EPSG:3857).
     pub const WEB_MERCATOR: Crs = Crs {
         epsg: 3857,
-        name: "WGS 84 / Pseudo-Mercator",
+        name: std::borrow::Cow::Borrowed("WGS 84 / Pseudo-Mercator"),
     };
     /// Build a CRS from an EPSG code.
     pub fn from_epsg(epsg: u32) -> Self {
         Self {
             epsg,
-            name: "custom",
+            name: std::borrow::Cow::Borrowed("custom"),
         }
     }
 }
@@ -114,10 +115,10 @@ impl SiteDatum {
         // Tangent-plane east/north (metres).
         let north_0 = EARTH_RADIUS_M * d_lat;
         let east_0 = EARTH_RADIUS_M * d_lon * lat0.cos();
-        // Apply clockwise grid rotation about the origin.
+        // Project onto grid axes rotated clockwise by the grid rotation.
         let r = self.rotation_deg.to_radians();
-        let east = east_0 * r.cos() + north_0 * r.sin();
-        let north = -east_0 * r.sin() + north_0 * r.cos();
+        let east = east_0 * r.cos() - north_0 * r.sin();
+        let north = east_0 * r.sin() + north_0 * r.cos();
         LocalGridCoordinate {
             east,
             north,
@@ -128,8 +129,8 @@ impl SiteDatum {
     /// Transform a local grid coordinate back to geographic.
     pub fn to_geo(&self, local: LocalGridCoordinate) -> GeographicCoordinate {
         let r = self.rotation_deg.to_radians();
-        let east_0 = local.east * r.cos() - local.north * r.sin();
-        let north_0 = local.east * r.sin() + local.north * r.cos();
+        let east_0 = local.east * r.cos() + local.north * r.sin();
+        let north_0 = -local.east * r.sin() + local.north * r.cos();
         let lat0 = self.origin.latitude.to_radians();
         let d_lat = north_0 / EARTH_RADIUS_M;
         let d_lon = east_0 / (EARTH_RADIUS_M * lat0.cos());
@@ -252,6 +253,16 @@ mod tests {
         assert!((below.elevation + 6.0).abs() < 1e-12);
         let back = datum.to_geo(below);
         assert!((back.elevation - 4.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn grid_north_is_clockwise_from_true_north() {
+        // At 90 degrees grid north points due east, so a point due east of the
+        // origin lies on the grid north axis: no grid-east, about 11.12 m north.
+        let datum = SiteDatum::new(geo(0.0, 0.0, 0.0)).with_rotation(90.0);
+        let local = datum.to_local(geo(0.0, 0.0001, 0.0));
+        assert!(local.east.abs() < 1e-6, "{}", local.east);
+        assert!((local.north - 11.1195).abs() < 1e-3, "{}", local.north);
     }
 
     #[test]
