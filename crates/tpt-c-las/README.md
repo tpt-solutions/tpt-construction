@@ -1,10 +1,11 @@
 # tpt-c-las
 
-ASPRS LAS point-cloud reading for survey and earthwork workflows. Provides a
-dependency-free parser for the LAS public header block and point records (binary
-point formats 0–3), exposing points in real-world coordinates (scale and offset
-applied), plus ASPRS classification codes and a coarse bounding-box volume
-estimate for stockpile/earthwork screening.
+ASPRS LAS point-cloud reading and writing for survey and earthwork workflows.
+Parses LAS 1.2 and 1.4 public headers and point records (point formats 0-10,
+with wave packets skipped), exposes points in real-world coordinates (scale and
+offset applied) with optional GPS time, RGB and NIR, plus ASPRS classification
+codes and a coarse bounding-box volume estimate. Writes formats 0-3 and 6-8.
+LAZ compression is not implemented.
 
 Part of the [tpt-construction](../../README.md) workspace.
 
