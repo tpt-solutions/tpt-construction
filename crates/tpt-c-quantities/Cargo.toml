@@ -20,3 +20,6 @@ tpt-c-units.workspace = true
 
 [dev-dependencies]
 tpt-c-ids.workspace = true
+
+[lints]
+workspace = true

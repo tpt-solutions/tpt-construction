@@ -111,4 +111,139 @@ mod tests {
         assert_eq!(asset.status, AssetStatus::Replaced);
         assert_eq!(asset.replaced_by, Some(new_id));
     }
+
+    #[test]
+    fn new_asset_starts_active_with_no_optional_metadata() {
+        let asset = Asset::new(IdFactory::asset(), "Pump-7");
+        assert_eq!(asset.name, "Pump-7");
+        assert_eq!(asset.status, AssetStatus::Active);
+        assert!(asset.is_active());
+        assert!(asset.serial_number.is_none());
+        assert!(asset.warranty_expiry.is_none());
+        assert!(asset.install_date.is_none());
+        assert!(asset.replaced_by.is_none());
+    }
+
+    #[test]
+    fn is_active_only_for_active_and_standby() {
+        let cases = [
+            (AssetStatus::Active, true),
+            (AssetStatus::Standby, true),
+            (AssetStatus::UnderMaintenance, false),
+            (AssetStatus::Retired, false),
+            (AssetStatus::Replaced, false),
+        ];
+        for (status, expected) in cases {
+            let mut asset = Asset::new(IdFactory::asset(), "AHU-1");
+            asset.status = status;
+            assert_eq!(asset.is_active(), expected, "status {status:?}");
+        }
+    }
+
+    #[test]
+    fn replace_keeps_existing_metadata_and_records_successor() {
+        let original = IdFactory::asset();
+        let successor = IdFactory::asset();
+        let asset = Asset::new(original, "Boiler-2")
+            .with_serial("B-42")
+            .with_warranty("2029-01-01")
+            .with_install_date("2020-05-05")
+            .replace(successor);
+        assert_eq!(asset.id, original);
+        assert_eq!(asset.status, AssetStatus::Replaced);
+        assert_eq!(asset.replaced_by, Some(successor));
+        assert_ne!(asset.replaced_by, Some(original));
+        assert_eq!(asset.serial_number.as_deref(), Some("B-42"));
+        assert_eq!(asset.warranty_expiry.as_deref(), Some("2029-01-01"));
+        assert_eq!(asset.install_date.as_deref(), Some("2020-05-05"));
+        assert!(!asset.is_active());
+    }
+
+    #[test]
+    fn builders_overwrite_previous_values() {
+        let asset = Asset::new(IdFactory::asset(), "Fan")
+            .with_serial("OLD")
+            .with_serial("NEW")
+            .with_warranty("2027-01-01")
+            .with_warranty("2028-01-01");
+        assert_eq!(asset.serial_number.as_deref(), Some("NEW"));
+        assert_eq!(asset.warranty_expiry.as_deref(), Some("2028-01-01"));
+    }
+
+    #[test]
+    fn asset_status_serializes_as_snake_case() {
+        let cases = [
+            (AssetStatus::Active, "active"),
+            (AssetStatus::Standby, "standby"),
+            (AssetStatus::UnderMaintenance, "under_maintenance"),
+            (AssetStatus::Retired, "retired"),
+            (AssetStatus::Replaced, "replaced"),
+        ];
+        for (status, text) in cases {
+            let json = serde_json::to_string(&status).unwrap();
+            assert_eq!(json, format!("\"{text}\""));
+            let back: AssetStatus = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, status);
+        }
+    }
+
+    #[test]
+    fn absent_optional_fields_are_omitted_from_json() {
+        let asset = Asset::new(IdFactory::asset(), "Lift-1");
+        let value = serde_json::to_value(&asset).unwrap();
+        let object = value.as_object().unwrap();
+        assert!(!object.contains_key("serial_number"));
+        assert!(!object.contains_key("warranty_expiry"));
+        assert!(!object.contains_key("install_date"));
+        assert!(!object.contains_key("replaced_by"));
+        assert_eq!(object["status"], "active");
+    }
+
+    #[test]
+    fn fully_populated_asset_round_trips_through_json() {
+        let asset = Asset::new(IdFactory::asset(), "Chiller-9")
+            .with_serial("CH-9001")
+            .with_warranty("2031-03-31")
+            .with_install_date("2025-04-01")
+            .replace(IdFactory::asset());
+        let json = serde_json::to_string(&asset).unwrap();
+        let back: Asset = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, asset);
+    }
+
+    #[test]
+    fn minimal_json_deserializes_with_absent_optionals_as_none() {
+        let id = IdFactory::asset();
+        let json = serde_json::json!({
+            "id": id,
+            "name": "Generator",
+            "status": "standby",
+        });
+        let asset: Asset = serde_json::from_value(json).unwrap();
+        assert_eq!(asset.id, id);
+        assert_eq!(asset.status, AssetStatus::Standby);
+        assert!(asset.is_active());
+        assert!(asset.serial_number.is_none());
+        assert!(asset.replaced_by.is_none());
+    }
+
+    #[test]
+    fn unknown_status_is_rejected() {
+        let json = serde_json::json!({
+            "id": IdFactory::asset(),
+            "name": "Generator",
+            "status": "decommissioned",
+        });
+        assert!(serde_json::from_value::<Asset>(json).is_err());
+    }
+
+    #[test]
+    fn malformed_asset_id_is_rejected() {
+        let json = serde_json::json!({
+            "id": "not-a-uuid",
+            "name": "Generator",
+            "status": "active",
+        });
+        assert!(serde_json::from_value::<Asset>(json).is_err());
+    }
 }

@@ -41,6 +41,10 @@ pub enum CostError {
     /// A required quantity was absent.
     #[error("missing quantity: {0}")]
     MissingQuantity(String),
+
+    /// A monetary sum or difference exceeded the representable range.
+    #[error("monetary amount overflow")]
+    AmountOverflow,
 }
 
 /// Round a monetary amount to cents (2 decimals).

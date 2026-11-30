@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- `tpt-c-csv` moved to `[dev-dependencies]`; the library no longer depends on a
+  file-format crate.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

@@ -6,6 +6,13 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- `Money` stores exact `i64` micro-units (`micros()`, `from_micros`) instead of an
+  `f64` magnitude. `Money::new` and `scaled` round to the nearest micro-unit and
+  `amount()` is now a display view. The serialized field changed from `amount`
+  to `micros`.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added
