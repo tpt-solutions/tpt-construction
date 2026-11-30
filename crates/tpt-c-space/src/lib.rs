@@ -108,9 +108,9 @@ impl Lease {
 pub struct SpaceInventory {
     /// Project this inventory belongs to.
     pub project_id: ProjectId,
-    /// Spaces keyed by id.
+    /// Spaces, in insertion order. Ids are not checked for uniqueness.
     pub spaces: Vec<Space>,
-    /// Leases keyed by id.
+    /// Leases, in insertion order. Ids are not checked for uniqueness.
     pub leases: Vec<Lease>,
 }
 

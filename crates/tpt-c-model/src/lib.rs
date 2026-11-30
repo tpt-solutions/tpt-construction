@@ -81,8 +81,9 @@ pub enum Quantity {
 }
 
 impl Quantity {
-    /// The magnitude expressed in the canonical base unit (SI base units used by
-    /// [`tpt_c_units`]).
+    /// The magnitude in the unit [`tpt_c_units`] uses for each kind: metres,
+    /// square metres, cubic metres, kilograms, hours (durations), or a count.
+    /// Not every kind uses SI base units; durations are in hours.
     pub fn base_value(&self) -> f64 {
         match self {
             Quantity::Length(l) => l.meters(),
@@ -104,7 +105,7 @@ pub struct QuantitySet {
     pub quantities: Vec<NamedQuantity>,
 }
 
-/// A quantity with a name and optional classification code.
+/// A quantity with a name.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NamedQuantity {
     /// Quantity name, e.g. `GrossVolume`.
@@ -315,7 +316,8 @@ pub struct Project {
     /// Sites.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sites: Vec<Site>,
-    /// All elements, indexed by id for fast lookup.
+    /// All elements, in insertion order. Lookup by id is a linear scan, and
+    /// `add_element` does not reject duplicate ids.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub elements: Vec<Element>,
 }

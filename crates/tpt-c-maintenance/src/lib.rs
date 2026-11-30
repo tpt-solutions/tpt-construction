@@ -52,7 +52,8 @@ pub struct WorkOrder {
     pub status: MaintenanceStatus,
     /// Description of the work.
     pub description: String,
-    /// Service history entries (completed steps).
+    /// Service history entries, in the order they were recorded. The field is
+    /// public, so the order is not enforced by this type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<ServiceEntry>,
 }

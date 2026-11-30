@@ -89,7 +89,8 @@ impl TwinState {
         self.mappings.push(mapping);
     }
 
-    /// Latest reading for a sensor, if any.
+    /// The most recently pushed reading for a sensor, if any. This is push order,
+    /// not timestamp order: an out-of-order push still counts as the latest.
     pub fn latest_for(&self, sensor_id: &str) -> Option<&SensorReading> {
         self.readings
             .iter()

@@ -108,7 +108,8 @@ pub struct CutFillBalance {
     pub fill_bank: f64,
     /// Excess cut in bank cubic metres (negative = deficit).
     pub excess_cut: f64,
-    /// Haul distance factor applied.
+    /// Haul distance factor. Recorded for reporting only: this type does not
+    /// apply it to any quantity.
     pub haul_factor: f64,
 }
 

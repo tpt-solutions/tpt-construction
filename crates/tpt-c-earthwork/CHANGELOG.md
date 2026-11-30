@@ -6,6 +6,10 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+
+- CutFillBalance haul_factor documentation states it is recorded for reporting only; it is not applied to any quantity.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added
