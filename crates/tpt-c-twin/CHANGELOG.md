@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Unit tests for latest-reading lookup (per sensor, exact id match), mappings,
+  serde round-trips of readings and state, and rejected invalid input (12 tests).
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

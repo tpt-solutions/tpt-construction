@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Unit tests for area roll-ups, default and project-scoped inventories,
+  insertion order, serde round-trips and rejected invalid input (13 tests).
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

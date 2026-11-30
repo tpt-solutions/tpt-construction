@@ -42,14 +42,14 @@ let ev = EarnedValueStatus::new(
 )
 .unwrap();
 
-assert_eq!(ev.cost_variance().value(), -50.0);
-assert_eq!(ev.schedule_variance().value(), -100.0);
+assert_eq!(ev.cost_variance().unwrap().value(), -50.0);
+assert_eq!(ev.schedule_variance().unwrap().value(), -100.0);
 assert!((ev.spi() - 500.0 / 600.0).abs() < 1e-9);
 assert!((ev.cpi() - 500.0 / 550.0).abs() < 1e-9);
 
 let eac = ev.eac(EacMethod::Typical);
-let vac = ev.vac(EacMethod::Atypical);
-let etc = ev.etc(EacMethod::Atypical);
+let vac = ev.vac(EacMethod::Atypical).unwrap();
+let etc = ev.etc(EacMethod::Atypical).unwrap();
 println!("TCPI(BAC) {:.2}", ev.tcpib());
 ```
 

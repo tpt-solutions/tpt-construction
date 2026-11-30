@@ -6,6 +6,10 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Unit tests for the FM builders, serde round-trips, omission of absent optional fields, and rejection of malformed records (13 tests).
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

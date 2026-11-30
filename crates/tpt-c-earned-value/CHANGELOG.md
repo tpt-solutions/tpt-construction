@@ -6,6 +6,13 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- `schedule_variance`, `cost_variance`, `etc` and `vac` return `Result` instead of
+  panicking when public fields no longer share a currency.
+- `Add`/`Sub` operator impls document their `# Panics` and carry a local
+  `allow(clippy::expect_used)`.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

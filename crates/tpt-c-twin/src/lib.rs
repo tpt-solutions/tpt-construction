@@ -113,4 +113,136 @@ mod tests {
         let latest = state.latest_for("T-1").unwrap();
         assert_eq!(latest.value, 23.0);
     }
+
+    #[test]
+    fn new_state_is_empty_and_default_matches_new() {
+        let fresh = TwinState::new();
+        assert!(fresh.readings.is_empty());
+        assert!(fresh.mappings.is_empty());
+        assert!(fresh.latest_for("T-1").is_none());
+        let default = TwinState::default();
+        assert_eq!(
+            serde_json::to_value(&fresh).unwrap(),
+            serde_json::to_value(&default).unwrap()
+        );
+    }
+
+    #[test]
+    fn latest_for_unknown_sensor_is_none() {
+        let mut state = TwinState::new();
+        state.push_reading(SensorReading::new(
+            "P-1",
+            "2026-01-01T00:00:00Z",
+            101.3,
+            "kPa",
+        ));
+        assert!(state.latest_for("T-1").is_none());
+    }
+
+    #[test]
+    fn latest_for_matches_sensor_id_exactly() {
+        let mut state = TwinState::new();
+        state.push_reading(SensorReading::new(
+            "T-10",
+            "2026-01-01T00:00:00Z",
+            10.0,
+            "C",
+        ));
+        state.push_reading(SensorReading::new("t-1", "2026-01-01T00:00:00Z", 1.0, "C"));
+        assert!(state.latest_for("T-1").is_none());
+        assert!(state.latest_for("T").is_none());
+        assert_eq!(state.latest_for("T-10").unwrap().value, 10.0);
+    }
+
+    #[test]
+    fn latest_for_tracks_each_sensor_independently() {
+        let mut state = TwinState::new();
+        state.push_reading(SensorReading::new("T-1", "2026-01-01T00:00:00Z", 20.0, "C"));
+        state.push_reading(SensorReading::new(
+            "RPM-1",
+            "2026-01-01T00:00:00Z",
+            1500.0,
+            "RPM",
+        ));
+        state.push_reading(SensorReading::new("T-1", "2026-01-01T00:05:00Z", 21.0, "C"));
+        state.push_reading(SensorReading::new(
+            "P-1",
+            "2026-01-01T00:05:00Z",
+            101.0,
+            "kPa",
+        ));
+
+        let t = state.latest_for("T-1").unwrap();
+        assert_eq!(t.value, 21.0);
+        assert_eq!(t.timestamp, "2026-01-01T00:05:00Z");
+        assert_eq!(state.latest_for("RPM-1").unwrap().unit, "RPM");
+        assert_eq!(state.latest_for("P-1").unwrap().value, 101.0);
+        assert_eq!(state.readings.len(), 4);
+    }
+
+    #[test]
+    fn sensor_mapping_collects_sensors_in_order() {
+        let asset_id = IdFactory::asset();
+        let mapping = SensorMapping::new(asset_id)
+            .add_sensor("T-1")
+            .add_sensor("P-1");
+        assert_eq!(mapping.asset_id, asset_id);
+        assert_eq!(mapping.sensor_ids, ["T-1", "P-1"]);
+        assert!(SensorMapping::new(asset_id).sensor_ids.is_empty());
+    }
+
+    #[test]
+    fn add_mapping_does_not_affect_readings() {
+        let mut state = TwinState::new();
+        state.add_mapping(SensorMapping::new(IdFactory::asset()).add_sensor("T-1"));
+        assert_eq!(state.mappings.len(), 1);
+        assert!(state.readings.is_empty());
+        assert!(state.latest_for("T-1").is_none());
+    }
+
+    #[test]
+    fn sensor_reading_round_trips_through_json() {
+        let reading = SensorReading::new("FLOW-3", "2026-07-04T12:30:00Z", -0.75, "L/s");
+        let json = serde_json::to_string(&reading).unwrap();
+        let back: SensorReading = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, reading);
+    }
+
+    #[test]
+    fn twin_state_round_trips_through_json() {
+        let asset_id = IdFactory::asset();
+        let mut state = TwinState::new();
+        state.push_reading(SensorReading::new("T-1", "2026-01-01T00:00:00Z", 22.5, "C"));
+        state.push_reading(SensorReading::new("T-1", "2026-01-01T01:00:00Z", 23.0, "C"));
+        state.add_mapping(SensorMapping::new(asset_id).add_sensor("T-1"));
+
+        let json = serde_json::to_string(&state).unwrap();
+        let back: TwinState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.readings, state.readings);
+        assert_eq!(back.mappings, state.mappings);
+        assert_eq!(back.latest_for("T-1").unwrap().value, 23.0);
+    }
+
+    #[test]
+    fn empty_state_serializes_to_empty_arrays() {
+        let value = serde_json::to_value(TwinState::new()).unwrap();
+        assert_eq!(value, serde_json::json!({"readings": [], "mappings": []}));
+    }
+
+    #[test]
+    fn non_numeric_reading_value_is_rejected() {
+        let json = serde_json::json!({
+            "sensor_id": "T-1",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "value": "hot",
+            "unit": "C",
+        });
+        assert!(serde_json::from_value::<SensorReading>(json).is_err());
+    }
+
+    #[test]
+    fn malformed_asset_id_in_mapping_is_rejected() {
+        let json = serde_json::json!({"asset_id": "nope", "sensor_ids": ["T-1"]});
+        assert!(serde_json::from_value::<SensorMapping>(json).is_err());
+    }
 }

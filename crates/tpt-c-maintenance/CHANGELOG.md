@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Unit tests for work order status transitions, service history ordering,
+  serde round-trips and rejected unknown kinds or statuses (10 tests).
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

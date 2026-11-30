@@ -175,4 +175,160 @@ mod tests {
         assert_eq!(inv.total_net_area(), 60.0);
         assert_eq!(inv.total_leased_area(), 25.0);
     }
+
+    #[test]
+    fn new_space_has_no_optional_metadata() {
+        let s = Space::new("S9", "Plant room", "mechanical", 18.5);
+        assert_eq!(s.id, "S9");
+        assert_eq!(s.name, "Plant room");
+        assert_eq!(s.category, "mechanical");
+        assert_eq!(s.net_area, 18.5);
+        assert!(s.gross_area.is_none());
+        assert!(s.floor.is_none());
+        assert!(s.occupancy.is_none());
+    }
+
+    #[test]
+    fn space_builders_set_each_optional_field() {
+        let s = Space::new("S10", "Open plan", "office", 120.0)
+            .with_gross_area(140.0)
+            .with_floor("Level 3")
+            .with_occupancy(48);
+        assert_eq!(s.gross_area, Some(140.0));
+        assert_eq!(s.floor.as_deref(), Some("Level 3"));
+        assert_eq!(s.occupancy, Some(48));
+    }
+
+    #[test]
+    fn default_inventory_is_empty_under_nil_project() {
+        let inv = SpaceInventory::default();
+        assert_eq!(inv.project_id, ProjectId::nil());
+        assert!(inv.spaces.is_empty());
+        assert!(inv.leases.is_empty());
+        assert_eq!(inv.total_net_area(), 0.0);
+        assert_eq!(inv.total_leased_area(), 0.0);
+    }
+
+    #[test]
+    fn new_inventory_keeps_its_project_id() {
+        let project_id: ProjectId = "01234567-89ab-cdef-0123-456789abcdef".parse().unwrap();
+        let inv = SpaceInventory::new(project_id);
+        assert_eq!(inv.project_id, project_id);
+        assert_ne!(inv.project_id, ProjectId::nil());
+        assert_eq!(SpaceInventory::new(ProjectId::nil()).total_net_area(), 0.0);
+    }
+
+    #[test]
+    fn net_area_total_ignores_gross_area_and_leases() {
+        let mut inv = SpaceInventory::new(ProjectId::nil());
+        inv.add_space(Space::new("A", "Hall", "corridor", 10.0).with_gross_area(100.0));
+        inv.add_lease(Lease::new("L", "Tenant", "2026-01-01", "2026-12-31", 500.0));
+        assert_eq!(inv.total_net_area(), 10.0);
+        assert_eq!(inv.total_leased_area(), 500.0);
+    }
+
+    #[test]
+    fn totals_sum_fractional_areas_exactly() {
+        let mut inv = SpaceInventory::new(ProjectId::nil());
+        inv.add_space(Space::new("A", "Store", "storage", 12.25));
+        inv.add_space(Space::new("B", "Kitchen", "service", 0.5));
+        inv.add_lease(Lease::new("L1", "X", "2026-01-01", "2027-01-01", 6.75));
+        inv.add_lease(Lease::new("L2", "Y", "2026-01-01", "2027-01-01", 0.25));
+        assert_eq!(inv.total_net_area(), 12.75);
+        assert_eq!(inv.total_leased_area(), 7.0);
+    }
+
+    #[test]
+    fn spaces_and_leases_are_kept_in_insertion_order() {
+        let mut inv = SpaceInventory::new(ProjectId::nil());
+        inv.add_space(Space::new("S-b", "B", "office", 1.0));
+        inv.add_space(Space::new("S-a", "A", "office", 2.0));
+        inv.add_lease(Lease::new("L-2", "Second", "2026-01-01", "2026-06-01", 1.0));
+        inv.add_lease(Lease::new("L-1", "First", "2025-01-01", "2025-06-01", 1.0));
+        let ids: Vec<&str> = inv.spaces.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["S-b", "S-a"]);
+        assert_eq!(inv.leases[0].tenant, "Second");
+    }
+
+    #[test]
+    fn space_json_omits_absent_optionals_and_round_trips() {
+        let bare = Space::new("S11", "Corridor", "corridor", 30.0);
+        let value = serde_json::to_value(&bare).unwrap();
+        let object = value.as_object().unwrap();
+        assert!(!object.contains_key("gross_area"));
+        assert!(!object.contains_key("floor"));
+        assert!(!object.contains_key("occupancy"));
+        let back: Space = serde_json::from_value(value).unwrap();
+        assert_eq!(back, bare);
+
+        let full = Space::new("S12", "Ward", "clinical", 64.0)
+            .with_gross_area(80.0)
+            .with_floor("Ground")
+            .with_occupancy(6);
+        let json = serde_json::to_string(&full).unwrap();
+        let back: Space = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, full);
+    }
+
+    #[test]
+    fn space_deserializes_without_optional_fields() {
+        let json = serde_json::json!({
+            "id": "S13",
+            "name": "Store",
+            "category": "storage",
+            "net_area": 9.0,
+        });
+        let s: Space = serde_json::from_value(json).unwrap();
+        assert_eq!(s.net_area, 9.0);
+        assert!(s.gross_area.is_none());
+        assert!(s.occupancy.is_none());
+    }
+
+    #[test]
+    fn negative_occupancy_and_missing_area_are_rejected() {
+        let negative = serde_json::json!({
+            "id": "S14",
+            "name": "Hall",
+            "category": "office",
+            "net_area": 5.0,
+            "occupancy": -1,
+        });
+        assert!(serde_json::from_value::<Space>(negative).is_err());
+
+        let missing_area = serde_json::json!({
+            "id": "S15",
+            "name": "Hall",
+            "category": "office",
+        });
+        assert!(serde_json::from_value::<Space>(missing_area).is_err());
+    }
+
+    #[test]
+    fn lease_round_trips_and_requires_all_fields() {
+        let lease = Lease::new("L9", "Globex", "2026-03-01", "2029-02-28", 310.5);
+        let json = serde_json::to_string(&lease).unwrap();
+        let back: Lease = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, lease);
+
+        let missing_tenant = serde_json::json!({
+            "id": "L10",
+            "start_date": "2026-01-01",
+            "end_date": "2027-01-01",
+            "area": 10.0,
+        });
+        assert!(serde_json::from_value::<Lease>(missing_tenant).is_err());
+    }
+
+    #[test]
+    fn inventory_json_round_trips() {
+        let mut inv = SpaceInventory::new("01234567-89ab-cdef-0123-456789abcdef".parse().unwrap());
+        inv.add_space(Space::new("S1", "Office", "office", 25.0).with_floor("L1"));
+        inv.add_lease(Lease::new("L1", "Acme", "2026-01-01", "2027-01-01", 25.0));
+        let json = serde_json::to_string(&inv).unwrap();
+        let back: SpaceInventory = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.project_id, inv.project_id);
+        assert_eq!(back.spaces, inv.spaces);
+        assert_eq!(back.leases, inv.leases);
+        assert_eq!(back.total_net_area(), inv.total_net_area());
+    }
 }

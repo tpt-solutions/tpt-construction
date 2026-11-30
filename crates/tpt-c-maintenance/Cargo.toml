@@ -18,3 +18,6 @@ serde.workspace = true
 tpt-c-core.workspace = true
 tpt-c-ids.workspace = true
 tpt-c-assets.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

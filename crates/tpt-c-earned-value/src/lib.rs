@@ -66,6 +66,11 @@ impl Amount {
 
 impl std::ops::Add for Amount {
     type Output = Amount;
+    /// # Panics
+    ///
+    /// Panics if the operands have different currencies; use
+    /// [`Amount::checked_add`] to get an error instead.
+    #[allow(clippy::expect_used)] // operator traits cannot return `Result`
     fn add(self, rhs: Amount) -> Amount {
         self.checked_add(rhs)
             .expect("Amount::Add requires matching currencies")
@@ -74,6 +79,11 @@ impl std::ops::Add for Amount {
 
 impl std::ops::Sub for Amount {
     type Output = Amount;
+    /// # Panics
+    ///
+    /// Panics if the operands have different currencies; use
+    /// [`Amount::checked_sub`] to get an error instead.
+    #[allow(clippy::expect_used)] // operator traits cannot return `Result`
     fn sub(self, rhs: Amount) -> Amount {
         self.checked_sub(rhs)
             .expect("Amount::Sub requires matching currencies")
@@ -130,19 +140,23 @@ impl EarnedValueStatus {
     }
 
     /// Schedule Variance: `SV = EV - PV` (positive is ahead of plan).
-    pub fn schedule_variance(&self) -> Amount {
-        self.bcwp
-            .clone()
-            .checked_sub(self.bcws.clone())
-            .expect("same currency")
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EarnedValueError::CurrencyMismatch`] if the public fields were
+    /// edited after construction and no longer share a currency.
+    pub fn schedule_variance(&self) -> Result<Amount, EarnedValueError> {
+        self.bcwp.clone().checked_sub(self.bcws.clone())
     }
 
     /// Cost Variance: `CV = EV - AC` (positive is under budget).
-    pub fn cost_variance(&self) -> Amount {
-        self.bcwp
-            .clone()
-            .checked_sub(self.acwp.clone())
-            .expect("same currency")
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EarnedValueError::CurrencyMismatch`] if the public fields were
+    /// edited after construction and no longer share a currency.
+    pub fn cost_variance(&self) -> Result<Amount, EarnedValueError> {
+        self.bcwp.clone().checked_sub(self.acwp.clone())
     }
 
     /// Schedule Performance Index: `SPI = EV / PV`. Returns `0.0` when `PV = 0`.
@@ -178,18 +192,23 @@ impl EarnedValueStatus {
     }
 
     /// Estimate to Complete: `EAC - AC`.
-    pub fn etc(&self, method: EacMethod) -> Amount {
-        self.eac(method)
-            .checked_sub(self.acwp.clone())
-            .expect("same currency")
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EarnedValueError::CurrencyMismatch`] if the public fields no
+    /// longer share a currency.
+    pub fn etc(&self, method: EacMethod) -> Result<Amount, EarnedValueError> {
+        self.eac(method).checked_sub(self.acwp.clone())
     }
 
     /// Variance at Completion: `BAC - EAC`.
-    pub fn vac(&self, method: EacMethod) -> Amount {
-        self.bac
-            .clone()
-            .checked_sub(self.eac(method))
-            .expect("same currency")
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EarnedValueError::CurrencyMismatch`] if the public fields no
+    /// longer share a currency.
+    pub fn vac(&self, method: EacMethod) -> Result<Amount, EarnedValueError> {
+        self.bac.clone().checked_sub(self.eac(method))
     }
 
     /// To-Complete Performance Index to finish at the BAC:
@@ -248,8 +267,8 @@ mod tests {
     #[test]
     fn variances() {
         let s = status();
-        assert!((s.cost_variance().value() - (-50.0)).abs() < 1e-9);
-        assert!((s.schedule_variance().value() - (-100.0)).abs() < 1e-9);
+        assert!((s.cost_variance().unwrap().value() - (-50.0)).abs() < 1e-9);
+        assert!((s.schedule_variance().unwrap().value() - (-100.0)).abs() < 1e-9);
     }
 
     #[test]
@@ -267,9 +286,9 @@ mod tests {
         assert!((typical.value() - 1000.0 / (500.0 / 550.0)).abs() < 1e-6);
         let atypical = s.eac(EacMethod::Atypical);
         assert!((atypical.value() - (550.0 + 500.0)).abs() < 1e-9);
-        let etc = s.etc(EacMethod::Atypical);
+        let etc = s.etc(EacMethod::Atypical).unwrap();
         assert!((etc.value() - 500.0).abs() < 1e-9);
-        let vac = s.vac(EacMethod::Atypical);
+        let vac = s.vac(EacMethod::Atypical).unwrap();
         assert!((vac.value() - (-50.0)).abs() < 1e-9);
     }
 

@@ -20,3 +20,6 @@ tpt-c-equipment.workspace = true
 tpt-c-assets.workspace = true
 tpt-c-fm.workspace = true
 tpt-c-ids.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
