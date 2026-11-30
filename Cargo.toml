@@ -111,12 +111,8 @@ tpt-c-units = { path = "crates/tpt-c-units", version = "0.1.0" }
 tpt-c-classification = { path = "crates/tpt-c-classification", version = "0.1.0" }
 tpt-c-model = { path = "crates/tpt-c-model", version = "0.1.0" }
 tpt-c-geometry = { path = "crates/tpt-c-geometry", version = "0.1.0" }
-tpt-c-geo = { path = "crates/tpt-c-geo", version = "0.1.0" }
 tpt-c-ifc = { path = "crates/tpt-c-ifc", version = "0.1.0" }
-tpt-c-bcf = { path = "crates/tpt-c-bcf", version = "0.1.0" }
 tpt-c-gltf = { path = "crates/tpt-c-gltf", version = "0.1.0" }
-tpt-c-las = { path = "crates/tpt-c-las", version = "0.1.0" }
-tpt-c-dxf = { path = "crates/tpt-c-dxf", version = "0.1.0" }
 tpt-c-csv = { path = "crates/tpt-c-csv", version = "0.1.0" }
 tpt-c-xlsx = { path = "crates/tpt-c-xlsx", version = "0.1.0" }
 tpt-c-quantities = { path = "crates/tpt-c-quantities", version = "0.1.0" }
@@ -134,17 +130,14 @@ tpt-c-equipment = { path = "crates/tpt-c-equipment", version = "0.1.0" }
 tpt-c-documents = { path = "crates/tpt-c-documents", version = "0.1.0" }
 tpt-c-contracts = { path = "crates/tpt-c-contracts", version = "0.1.0" }
 tpt-c-payapps = { path = "crates/tpt-c-payapps", version = "0.1.0" }
-tpt-c-change = { path = "crates/tpt-c-change", version = "0.1.0" }
 tpt-c-sync = { path = "crates/tpt-c-sync", version = "0.1.0" }
 tpt-c-events = { path = "crates/tpt-c-events", version = "0.1.0" }
-tpt-c-db = { path = "crates/tpt-c-db", version = "0.1.0" }
 tpt-c-api = { path = "crates/tpt-c-api", version = "0.1.0" }
 tpt-c-fm = { path = "crates/tpt-c-fm", version = "0.1.0" }
 tpt-c-assets = { path = "crates/tpt-c-assets", version = "0.1.0" }
-tpt-c-maintenance = { path = "crates/tpt-c-maintenance", version = "0.1.0" }
-tpt-c-twin = { path = "crates/tpt-c-twin", version = "0.1.0" }
-tpt-c-space = { path = "crates/tpt-c-space", version = "0.1.0" }
 tpt-c-wasm = { path = "crates/tpt-c-wasm", version = "0.1.0" }
+tpt-c-las = { path = "crates/tpt-c-las", version = "0.1.0" }
+tpt-c-pointcloud = { path = "crates/tpt-c-pointcloud", version = "0.1.0" }
 
 # Local sibling repository overrides.
 # Re-enable when ../tpt-math and ../tpt-engineering checkouts exist:
