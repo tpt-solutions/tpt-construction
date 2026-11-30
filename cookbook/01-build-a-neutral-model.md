@@ -3,7 +3,7 @@
 > **Crates used:** `tpt-c-model`, `tpt-c-ids`, `tpt-c-units`, `tpt-c-core`, `serde_json`
 
 Every engine in tpt-construction consumes the same neutral model
-(`tpt-c-model`): parsers (IFC, BCF, LAS, DXF) produce it, and takeoff,
+(`tpt-c-model`): the IFC parser produces it, and takeoff,
 estimating, and export consume it. This recipe builds one by hand and
 serializes it to the JSON understood by the `tpt` CLI.
 
