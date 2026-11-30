@@ -160,12 +160,10 @@ fn sheet_cells(path: &Path) -> Vec<(String, String)> {
 
     /// Read one zip entry as text, or `None` if the package lacks it.
     fn read_entry(path: &Path, name: &str) -> Option<String> {
-        let file = std::fs::File::open(path).expect("open xlsx");
-        let mut zip = zip::ZipArchive::new(file).expect("valid zip");
-        let mut entry = zip.by_name(name).ok()?;
-        let mut out = String::new();
-        std::io::Read::read_to_string(&mut entry, &mut out).expect("utf-8 entry");
-        Some(out)
+        let parts = tpt_c_xlsx::read_package(&std::fs::read(path).expect("read xlsx"))
+            .expect("valid package");
+        let (_, data) = parts.into_iter().find(|(n, _)| n == name)?;
+        Some(String::from_utf8(data).expect("utf-8 entry"))
     }
 
     // Shared strings (golden files): each <si> concatenates its <t> runs.
@@ -205,7 +203,8 @@ fn sheet_cells(path: &Path) -> Vec<(String, String)> {
     let mut cells = Vec::new();
     let sheet_xml = read_entry(path, "xl/worksheets/sheet1.xml").expect("sheet1 present");
     let mut reader = quick_xml::Reader::from_str(&sheet_xml);
-    let (mut cell_ref, mut is_shared, mut in_v) = (String::new(), false, false);
+    let (mut cell_ref, mut is_shared, mut in_v, mut in_inline) =
+        (String::new(), false, false, false);
     let mut value = String::new();
     loop {
         match reader.read_event().expect("well-formed sheet") {
@@ -233,6 +232,9 @@ fn sheet_cells(path: &Path) -> Vec<(String, String)> {
                 }
             }
             Event::Start(e) if e.local_name().as_ref() == "v" => in_v = true,
+            // Inline strings (what the writer emits) keep their text in <is><t>.
+            Event::Start(e) if e.local_name().as_ref() == "t" => in_inline = true,
+            Event::End(e) if e.local_name().as_ref() == "t" => in_inline = false,
             Event::End(e) if e.local_name().as_ref() == "v" => in_v = false,
             Event::End(e) if e.local_name().as_ref() == "c" => {
                 let text = if is_shared {
@@ -243,7 +245,7 @@ fn sheet_cells(path: &Path) -> Vec<(String, String)> {
                 };
                 cells.push((cell_ref.clone(), text));
             }
-            Event::Text(t) if in_v => value.push_str(&t.xml10_content()),
+            Event::Text(t) if in_v || in_inline => value.push_str(&t.xml10_content()),
             _ => {}
         }
     }

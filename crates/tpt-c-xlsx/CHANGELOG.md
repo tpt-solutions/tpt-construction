@@ -6,6 +6,13 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- The ZIP container is built in-house (`container` module). The `zip` crate is no longer a dependency, which removes its advisories and keeps the 1.82 MSRV. Output is stored (uncompressed) with fixed timestamps, so it is deterministic.
+- `read_package` reads stored and deflate entries of any `.xlsx` or ZIP archive.
+- `XlsxError::Zip` is replaced by `XlsxError::Container`.
+- Text cells use inline strings (see the earlier entry).
+
 ### Fixed
 
 - Worksheet cell references were off by one column (the first column was written as

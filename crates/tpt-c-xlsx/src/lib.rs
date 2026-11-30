@@ -3,26 +3,30 @@
 
 //! Excel (`.xlsx`) export for estimator workflows.
 //!
-//! Provides a small, dependency-light writer built over `zip` and `flate2`.
+//! Provides a small, dependency-light writer. The ZIP container is built in
+//! [`container`]: stored entries on write, stored and deflate on read.
 //! The generic [`write_table`] emits a header row plus string/number cells, and
 //! [`write_estimate`] produces a bid-ready estimate workbook with a summary
 //! block (subtotal, overhead, profit, tax, total).
 
-use std::io::Write;
 use std::path::Path;
 
 use tpt_c_cost::{Estimate, Money};
 use tpt_c_model::Quantity;
 
 /// Errors raised while writing xlsx.
+pub mod container;
+
+pub use container::read_package;
+
 #[derive(Debug, thiserror::Error)]
 pub enum XlsxError {
-    /// Underlying IO / ZIP writer failure.
+    /// Underlying IO failure.
     #[error("xlsx io error: {0}")]
     Io(#[from] std::io::Error),
-    /// ZIP archive failure.
-    #[error("xlsx zip error: {0}")]
-    Zip(#[from] zip::result::ZipError),
+    /// The ZIP container is malformed or uses an unsupported feature.
+    #[error("xlsx container error: {0}")]
+    Container(String),
     /// Malformed OOXML generated during write.
     #[error("xlsx xml error: {0}")]
     Xml(String),
@@ -195,32 +199,33 @@ pub fn write_estimate<P: AsRef<Path>>(path: P, estimate: &Estimate) -> Result<()
 // --- OOXML generation ---
 
 fn write_workbook<P: AsRef<Path>>(path: P, wb: Workbook) -> Result<(), XlsxError> {
-    let file = std::fs::File::create(path)?;
-    let mut zip = zip::ZipWriter::new(file);
-    let options = zip::write::SimpleFileOptions::default();
-
-    zip.start_file("[Content_Types].xml", options)?;
-    zip.write_all(build_content_types(&wb).as_bytes())?;
-
-    zip.start_file("_rels/.rels", options)?;
-    zip.write_all(build_root_rels().as_bytes())?;
-
-    zip.start_file("xl/workbook.xml", options)?;
-    zip.write_all(build_workbook_xml(&wb).as_bytes())?;
-
-    zip.start_file("xl/_rels/workbook.xml.rels", options)?;
-    zip.write_all(build_workbook_rels(&wb).as_bytes())?;
-
-    zip.start_file("xl/styles.xml", options)?;
-    zip.write_all(build_styles_xml().as_bytes())?;
-
+    let mut parts: Vec<(String, Vec<u8>)> = vec![
+        (
+            "[Content_Types].xml".into(),
+            build_content_types(&wb).into_bytes(),
+        ),
+        ("_rels/.rels".into(), build_root_rels().as_bytes().to_vec()),
+        (
+            "xl/workbook.xml".into(),
+            build_workbook_xml(&wb).into_bytes(),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels".into(),
+            build_workbook_rels(&wb).into_bytes(),
+        ),
+        (
+            "xl/styles.xml".into(),
+            build_styles_xml().as_bytes().to_vec(),
+        ),
+    ];
     for (i, sheet) in wb.sheets.iter().enumerate() {
-        let name = format!("xl/worksheets/sheet{}.xml", i + 1);
-        zip.start_file(&name, options)?;
-        zip.write_all(build_sheet_xml(sheet).as_bytes())?;
+        parts.push((
+            format!("xl/worksheets/sheet{}.xml", i + 1),
+            build_sheet_xml(sheet).into_bytes(),
+        ));
     }
-
-    let _ = zip.finish()?;
+    let archive = container::write_stored(&parts)?;
+    std::fs::write(path, archive)?;
     Ok(())
 }
 
@@ -330,7 +335,8 @@ fn build_sheet_xml(sheet: &Sheet) -> String {
                 Cell::Text(text) => {
                     let escaped = xml_escape(text);
                     cells_xml.push_str(&format!(
-                        "      <c r=\"{}\" t=\"str\"><v>{}</v></c>\n",
+                        // Literal text uses an inline string; t="str" is reserved for formula results.
+                        "      <c r=\"{}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>\n",
                         ref_str, escaped
                     ));
                 }
@@ -425,15 +431,20 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    fn package(path: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+        container::read_package(&std::fs::read(path).unwrap()).unwrap()
+    }
+
+    fn entry<'a>(parts: &'a [(String, Vec<u8>)], name: &str) -> &'a [u8] {
+        &parts.iter().find(|(n, _)| n == name).unwrap().1
+    }
+
     #[test]
     fn xlsx_is_valid_zip() {
         let dir = std::env::temp_dir();
         let path = dir.join("tpt_zip_test.xlsx");
         write_estimate(&path, &sample_estimate()).unwrap();
-
-        let file = std::fs::File::open(&path).unwrap();
-        let zip = zip::ZipArchive::new(file).unwrap();
-        assert!(zip.len() >= 5);
+        assert!(package(&path).len() >= 5);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -442,14 +453,11 @@ mod tests {
         let dir = std::env::temp_dir();
         let path = dir.join("tpt_parts_test.xlsx");
         write_estimate(&path, &sample_estimate()).unwrap();
-
-        let file = std::fs::File::open(&path).unwrap();
-        let zip = zip::ZipArchive::new(file).unwrap();
-        let names: Vec<&str> = zip.file_names().collect();
-        assert!(names.contains(&"[Content_Types].xml"));
-        assert!(names.contains(&"_rels/.rels"));
-        assert!(names.contains(&"xl/workbook.xml"));
-        assert!(names.contains(&"xl/styles.xml"));
+        let names: Vec<String> = package(&path).into_iter().map(|(n, _)| n).collect();
+        assert!(names.iter().any(|n| n == "[Content_Types].xml"));
+        assert!(names.iter().any(|n| n == "_rels/.rels"));
+        assert!(names.iter().any(|n| n == "xl/workbook.xml"));
+        assert!(names.iter().any(|n| n == "xl/styles.xml"));
         assert!(names.iter().any(|n| n.starts_with("xl/worksheets/sheet")));
         let _ = std::fs::remove_file(&path);
     }
@@ -460,14 +468,8 @@ mod tests {
         let path = dir.join("tpt_xml_test.xlsx");
         write_estimate(&path, &sample_estimate()).unwrap();
 
-        let file = std::fs::File::open(&path).unwrap();
-        let mut zip = zip::ZipArchive::new(file).unwrap();
-
-        for i in 0..zip.len() {
-            let mut entry = zip.by_index(i).unwrap();
-            let mut buf = Vec::new();
-            std::io::copy(&mut entry, &mut buf).unwrap();
-            let s = String::from_utf8(buf).unwrap();
+        for (name, data) in package(&path) {
+            let s = String::from_utf8(data).unwrap();
             let trimmed = s.trim();
             if trimmed.is_empty() || !trimmed.starts_with("<?xml") {
                 continue;
@@ -477,7 +479,7 @@ mod tests {
                 match reader.read_event() {
                     Ok(quick_xml::events::Event::Eof) => break,
                     Ok(_) => {}
-                    Err(e) => panic!("XML not well-formed in {}: {:?}", entry.name(), e),
+                    Err(e) => panic!("XML not well-formed in {name}: {e:?}"),
                 }
             }
         }
@@ -498,15 +500,8 @@ mod tests {
         let dir = std::env::temp_dir();
         let path = dir.join("tpt_first_ref_test.xlsx");
         write_estimate(&path, &sample_estimate()).unwrap();
-
-        let file = std::fs::File::open(&path).unwrap();
-        let mut zip = zip::ZipArchive::new(file).unwrap();
-        let mut xml = String::new();
-        std::io::Read::read_to_string(
-            &mut zip.by_name("xl/worksheets/sheet1.xml").unwrap(),
-            &mut xml,
-        )
-        .unwrap();
+        let parts = package(&path);
+        let xml = String::from_utf8(entry(&parts, "xl/worksheets/sheet1.xml").to_vec()).unwrap();
         assert!(xml.contains("<c r=\"A1\""), "first cell must be A1");
         assert!(xml.contains("<c r=\"B1\""), "second cell must be B1");
         assert!(!xml.contains("<c r=\"1\""), "no bare row-number refs");
@@ -518,14 +513,11 @@ mod tests {
         let dir = std::env::temp_dir();
         let path = dir.join("tpt_sheets_test.xlsx");
         write_estimate(&path, &sample_estimate()).unwrap();
-
-        let file = std::fs::File::open(&path).unwrap();
-        let zip = zip::ZipArchive::new(file).unwrap();
-        let sheet_files: Vec<&str> = zip
-            .file_names()
-            .filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
-            .collect();
-        assert_eq!(sheet_files.len(), 2);
+        let sheet_files = package(&path)
+            .into_iter()
+            .filter(|(n, _)| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
+            .count();
+        assert_eq!(sheet_files, 2);
         let _ = std::fs::remove_file(&path);
     }
 }

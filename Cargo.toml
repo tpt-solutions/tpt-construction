@@ -96,13 +96,9 @@ thiserror = "2"
 uuid = { version = "1", features = ["v7", "v5", "std", "serde", "js"] }
 # External XML dependency used by format crates (cached offline).
 quick-xml = "0.42"
-calamine = "0.24"
-# xlsx writing: hand-rolled OOXML + zip, feature-pinned to avoid the
-# Apache-2.0-only `zopfli` crate that `zip`'s bundled "deflate" feature
-# otherwise drags in (see crates/tpt-c-xlsx). `deflate-flate2` alone only
-# activates the `flate2` dependency starting at zip 4.x; the actual backend
-# (rust_backend/miniz_oxide) is chosen by our own `flate2` feature below.
-zip = { version = "4.6", default-features = false, features = ["deflate-flate2"] }
+# xlsx: the ZIP container is hand-rolled in tpt-c-xlsx (no `zip` crate, which
+# pulled in advisories and needs a newer MSRV). flate2 decodes deflate entries
+# when reading packages; the rust_backend (miniz_oxide) is pure Rust.
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 
 # ---------------------------------------------------------------------------

@@ -27,7 +27,6 @@ serde_json.workspace = true
 tpt-c-csv.workspace = true
 tpt-c-ids.workspace = true
 tpt-c-xlsx.workspace = true
-zip.workspace = true
 
 [lints]
 workspace = true
