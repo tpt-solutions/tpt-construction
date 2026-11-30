@@ -9,6 +9,8 @@
 //! replicas are synchronized; the CRDT merge converges deterministically and the
 //! audit trail remains append-only and replayable.
 
+// Demo binary: panics on malformed demo data are acceptable.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};

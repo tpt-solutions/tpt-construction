@@ -27,25 +27,121 @@ use tpt_c_model::Project;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() {
-        return usage();
-    }
-    match args[0].as_str() {
-        "estimate" => estimate(&args[1..]),
+    let Some(command) = args.first().map(String::as_str) else {
+        return usage_error();
+    };
+    let rest = &args[1..];
+    match command {
+        "help" | "--help" | "-h" => match rest.first().map(String::as_str) {
+            Some(topic) => match command_help(topic) {
+                Some(text) => {
+                    print!("{text}");
+                    ExitCode::SUCCESS
+                }
+                None => {
+                    eprintln!("no help for unknown command `{topic}`");
+                    usage_error()
+                }
+            },
+            None => {
+                print!("{MAIN_HELP}");
+                ExitCode::SUCCESS
+            }
+        },
+        // `tpt <command> --help` works for every command.
+        _ if rest.iter().any(|a| a == "--help" || a == "-h") => match command_help(command) {
+            Some(text) => {
+                print!("{text}");
+                ExitCode::SUCCESS
+            }
+            None => usage_error(),
+        },
+        "estimate" => estimate(rest),
         #[cfg(feature = "serve")]
-        "serve" => serve::run_cli(&args[1..]),
-        "help" | "--help" | "-h" => usage(),
+        "serve" => serve::run_cli(rest),
+        #[cfg(not(feature = "serve"))]
+        "serve" => {
+            eprintln!("`tpt serve` is not compiled in; rebuild with `--features serve`");
+            ExitCode::FAILURE
+        }
         other => {
-            eprintln!("unknown subcommand: {other}");
-            usage()
+            eprintln!("unknown command `{other}`");
+            usage_error()
         }
     }
 }
 
-fn usage() -> ExitCode {
-    eprintln!("tpt — TPT Construction CLI");
-    eprintln!("  tpt estimate <model.json> --cost-db <rates.csv> --output <estimate.xlsx>");
-    eprintln!("  tpt serve [--addr <addr>] [--token <secret>]   (build with --features serve)");
+const MAIN_HELP: &str = "tpt — TPT Construction command-line tool
+
+USAGE:
+    tpt <COMMAND> [OPTIONS]
+
+COMMANDS:
+    estimate    Price a model against a cost database and write an .xlsx estimate
+    serve       Run a small JSON-over-HTTP server (build with --features serve)
+    help        Show this help, or `tpt help <COMMAND>` for one command
+
+Run `tpt <COMMAND> --help` for the options of a single command.
+
+INPUT FORMATS:
+    Model       Neutral project JSON (tpt-c-model). IFC files are converted to
+                this form with the `ifc-import` example.
+    Cost DB     CSV with the header: code,title,kind,unit,rate,currency
+                (kind: material | labor | equipment | subcontractor)
+";
+
+const ESTIMATE_HELP: &str = "tpt estimate — price a model against a cost database
+
+USAGE:
+    tpt estimate <MODEL.json> --cost-db <RATES.csv> --output <ESTIMATE.xlsx>
+
+ARGUMENTS:
+    <MODEL.json>            Neutral project model to price
+
+OPTIONS:
+    -c, --cost-db <FILE>    Cost database CSV (see `tpt help` for its header)
+    -o, --output <FILE>     Workbook to write (an existing file is replaced)
+    -h, --help              Show this help
+
+EXAMPLE:
+    tpt estimate test-data/golden/sample-model.json         --cost-db test-data/golden/rates.csv --output estimate.xlsx
+
+The command stops with an error if an element's classification has no cost
+code in the database, or if a rate's currency differs from the estimate's (USD).
+";
+
+const SERVE_HELP: &str = "tpt serve — JSON-over-HTTP server for takeoff, estimate and schedule
+
+USAGE:
+    tpt serve [--addr <ADDR>] [--token <SECRET>]
+
+OPTIONS:
+    --addr <ADDR>       Listen address (default 127.0.0.1:8090)
+    --token <SECRET>    Require `Authorization: Bearer <SECRET>` on API routes
+    -h, --help          Show this help
+
+ENDPOINTS:
+    GET  /health              liveness check (never authenticated)
+    POST /api/v1/takeoff      quantities from a model          (read)
+    POST /api/v1/estimate     priced estimate from a model     (write)
+    POST /api/v1/schedule     CPM schedule from an activity network (write)
+
+Without --token the API accepts unauthenticated requests, so bind it to
+localhost only. The server speaks plain HTTP/1.1 with no TLS.
+";
+
+/// Help text for a named command, or `None` if the command is unknown.
+fn command_help(command: &str) -> Option<&'static str> {
+    match command {
+        "estimate" => Some(ESTIMATE_HELP),
+        "serve" => Some(SERVE_HELP),
+        _ => None,
+    }
+}
+
+/// Short error summary, printed to stderr when the invocation is unusable.
+fn usage_error() -> ExitCode {
+    eprintln!("usage: tpt <estimate|serve|help> [OPTIONS]   (run `tpt --help` for details)");
     ExitCode::FAILURE
 }
 
@@ -71,7 +167,7 @@ fn estimate(args: &[String]) -> ExitCode {
             }
             other => {
                 eprintln!("unexpected argument: {other}");
-                return usage();
+                return usage_error();
             }
         }
         i += 1;
@@ -81,21 +177,21 @@ fn estimate(args: &[String]) -> ExitCode {
         Some(p) => p,
         None => {
             eprintln!("missing model path");
-            return usage();
+            return usage_error();
         }
     };
     let cost_db = match cost_db {
         Some(p) => p,
         None => {
             eprintln!("missing --cost-db");
-            return usage();
+            return usage_error();
         }
     };
     let output = match output {
         Some(p) => p,
         None => {
             eprintln!("missing --output");
-            return usage();
+            return usage_error();
         }
     };
 

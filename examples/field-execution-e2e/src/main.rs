@@ -8,6 +8,8 @@
 //! with `cargo run --example field-execution-e2e` or
 //! `cargo test --example field-execution-e2e`.
 
+// Demo binary: panics on malformed demo data are acceptable.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use tpt_c_contracts::{Amount, ClaimKind, Contract};
 use tpt_c_core::{AuditMeta, ProjectId};
 use tpt_c_cost::Money;

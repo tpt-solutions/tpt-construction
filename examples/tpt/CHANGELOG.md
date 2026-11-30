@@ -5,6 +5,12 @@ All notable changes to this example are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- `tpt --help`, `tpt help <command>` and `tpt <command> --help` document every command,
+  its input formats, flags and endpoints. `--help` output goes to stdout and exits 0.
+- `tpt serve` without the `serve` feature reports how to enable it.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

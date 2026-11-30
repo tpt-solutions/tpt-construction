@@ -7,6 +7,8 @@
 //!
 //! Run with `cargo run -p cpm-schedule`.
 
+// Demo binary: panics on malformed demo data are acceptable.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use tpt_c_core::ActivityId;
 use tpt_c_earned_value::{Amount, EacMethod, EarnedValueStatus};
 use tpt_c_ids::IdFactory;
@@ -229,7 +231,7 @@ fn main() {
     println!(
         "EAC (typical) {:.0} | VAC {:.0} | TCPI(bac) {:.2}",
         ev.eac(EacMethod::Typical).value(),
-        ev.vac(EacMethod::Typical).value(),
+        ev.vac(EacMethod::Typical).unwrap().value(),
         ev.tcpib()
     );
 }

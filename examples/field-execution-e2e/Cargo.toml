@@ -19,3 +19,6 @@ tpt-c-payapps.workspace = true
 tpt-c-safety.workspace = true
 tpt-c-cost.workspace = true
 uuid.workspace = true
+
+[lints]
+workspace = true
