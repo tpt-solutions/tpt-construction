@@ -64,6 +64,7 @@ members = [
      "examples/starter",
      "crates/tpt-c-wasm",
      "crates/tpt-c-api",
+    "crates/tpt-c-pointcloud",
  ]
 
 [workspace.package]

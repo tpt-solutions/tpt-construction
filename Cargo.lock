@@ -699,6 +699,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-c-pointcloud"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tpt-c-las",
+]
+
+[[package]]
 name = "tpt-c-quantities"
 version = "0.1.0"
 dependencies = [
