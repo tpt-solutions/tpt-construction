@@ -16,30 +16,40 @@
 use serde::{Deserialize, Serialize};
 use tpt_c_core::ProjectId;
 
+/// Micro-units per major unit (six decimal places), as in `tpt-c-cost::Money`.
+const MICROS_PER_UNIT: i64 = 1_000_000;
+
 /// A monetary amount in a specific ISO 4217 currency.
 ///
+/// Stored as exact integer micro-units, so sums and differences do not drift.
 /// Arithmetic requires matching currencies; mismatches are rejected rather than
 /// silently combined.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Amount {
-    /// Magnitude in the major unit (e.g. dollars, not cents).
-    value: f64,
+    /// Exact magnitude in micro-units (1e-6 of the major unit).
+    micros: i64,
     /// ISO 4217 currency code (e.g. `USD`).
     currency: String,
 }
 
 impl Amount {
-    /// Build an amount in `currency`.
+    /// Build an amount in `currency` from a major-unit float, rounded to the
+    /// nearest micro-unit. NaN becomes zero; out-of-range values saturate.
     pub fn new(value: f64, currency: impl Into<String>) -> Self {
         Self {
-            value,
+            micros: (value * MICROS_PER_UNIT as f64).round() as i64,
             currency: currency.into(),
         }
     }
 
-    /// The raw magnitude.
+    /// The magnitude in the major unit as a float (a lossy display view).
     pub fn value(&self) -> f64 {
-        self.value
+        self.micros as f64 / MICROS_PER_UNIT as f64
+    }
+
+    /// The exact magnitude in micro-units.
+    pub fn micros(&self) -> i64 {
+        self.micros
     }
 
     /// The currency code.
@@ -48,19 +58,42 @@ impl Amount {
     }
 
     /// Add two amounts, requiring the same currency.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EarnedValueError::CurrencyMismatch`] for different currencies
+    /// and [`EarnedValueError::AmountOverflow`] if the sum is out of range.
     pub fn checked_add(self, other: Amount) -> Result<Amount, EarnedValueError> {
         if self.currency != other.currency {
             return Err(EarnedValueError::CurrencyMismatch);
         }
-        Ok(Amount::new(self.value + other.value, self.currency))
+        let micros = self
+            .micros
+            .checked_add(other.micros)
+            .ok_or(EarnedValueError::AmountOverflow)?;
+        Ok(Amount {
+            micros,
+            currency: self.currency,
+        })
     }
 
     /// Subtract two amounts, requiring the same currency.
+    ///
+    /// # Errors
+    ///
+    /// As [`Amount::checked_add`].
     pub fn checked_sub(self, other: Amount) -> Result<Amount, EarnedValueError> {
         if self.currency != other.currency {
             return Err(EarnedValueError::CurrencyMismatch);
         }
-        Ok(Amount::new(self.value - other.value, self.currency))
+        let micros = self
+            .micros
+            .checked_sub(other.micros)
+            .ok_or(EarnedValueError::AmountOverflow)?;
+        Ok(Amount {
+            micros,
+            currency: self.currency,
+        })
     }
 }
 
@@ -237,6 +270,9 @@ pub enum EarnedValueError {
     /// Monetary inputs used inconsistent currencies.
     #[error("earned value inputs must share a single currency")]
     CurrencyMismatch,
+    /// A monetary sum or difference exceeded the representable range.
+    #[error("monetary amount overflow")]
+    AmountOverflow,
 }
 
 /// Divide `num / den`, returning `0.0` for a zero denominator (undefined index).
