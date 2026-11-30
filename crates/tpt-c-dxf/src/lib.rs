@@ -173,9 +173,12 @@ impl DxfDocument {
 
 /// Split DXF text into `(group code, value)` pairs, one per code/value line.
 fn tokenize(input: &str) -> Result<Vec<(i32, String)>> {
-    let mut lines = input.lines().map(str::trim).filter(|l| !l.is_empty());
+    // Blank lines are skipped only where a group code is expected. A value line
+    // may legitimately be empty, so it is taken verbatim; filtering blanks
+    // up front would shift every later pair.
+    let mut lines = input.lines().map(str::trim);
     let mut pairs = Vec::new();
-    while let Some(code_line) = lines.next() {
+    while let Some(code_line) = lines.by_ref().find(|l| !l.is_empty()) {
         let code: i32 = code_line.parse().map_err(|_| DxfError::BadGroupCode)?;
         let value = lines.next().ok_or(DxfError::UnexpectedEof)?.to_string();
         pairs.push((code, value));
@@ -351,5 +354,37 @@ EOF
     fn odd_number_of_lines_is_eof() {
         assert_eq!(DxfDocument::parse("0\n"), Err(DxfError::UnexpectedEof));
         assert_eq!(DxfDocument::parse("zzz\n1\n"), Err(DxfError::BadGroupCode));
+    }
+
+    #[test]
+    fn empty_value_line_does_not_shift_later_pairs() {
+        // Group 8 (layer) has an empty value; the LINE must still parse.
+        let text = "0
+SECTION
+2
+ENTITIES
+0
+LINE
+8
+
+10
+0.0
+20
+0.0
+30
+0.0
+11
+1.0
+21
+0.0
+31
+0.0
+0
+ENDSEC
+0
+EOF
+";
+        let doc = DxfDocument::parse(text).expect("empty value parses");
+        assert_eq!(doc.len(), 1);
     }
 }

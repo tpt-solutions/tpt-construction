@@ -11,6 +11,10 @@ All notable changes to this crate are documented here. Format based on
 - Malformed-input tests (`tests/malformed_input.rs`): every truncation, deletion and
   value substitution of a sample DXF must not panic.
 
+### Fixed
+
+- A blank value line is kept as an empty value instead of shifting every later pair.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

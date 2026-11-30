@@ -277,7 +277,9 @@ fn element_dimensions(element: &Element) -> [f64; 3] {
     let mut dims = [1.0_f64, 1.0, 1.0];
     let set = |slot: &mut f64, name: &str| {
         if let Some(v) = find_number(element, name) {
-            *slot = v.abs().max(1e-3);
+            // Non-finite values are kept so `to_json` reports them; `f64::max`
+            // would silently replace NaN with the minimum.
+            *slot = if v.is_finite() { v.abs().max(1e-3) } else { v };
         }
     };
     set(&mut dims[0], "Length");
@@ -436,6 +438,20 @@ mod tests {
             Err(GltfError::NonFinite { field }) => assert_eq!(field, "nodes[].scale"),
             other => panic!("expected NonFinite error, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn nan_dimension_is_reported_not_clamped() {
+        let mut p = Project::new(ProjectId::nil(), "Demo");
+        p.add_element(
+            tpt_c_model::Element::new(IdFactory::element(), "W3", "Wall").with_property_set(
+                PropertySet::new("Dims").with("Length", PropertyValue::Number(f64::NAN)),
+            ),
+        );
+        assert!(matches!(
+            export(&p).to_json(),
+            Err(GltfError::NonFinite { .. })
+        ));
     }
 
     #[test]

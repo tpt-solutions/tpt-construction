@@ -18,6 +18,10 @@ All notable changes to this crate are documented here. Format based on
   are finite.
 - `GltfError` error type.
 
+### Fixed
+
+- NaN dimensions are reported by to_json as NonFinite instead of being clamped to 0.001.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

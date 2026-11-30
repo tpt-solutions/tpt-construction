@@ -6,6 +6,10 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Re-mapping a category removes its old reverse entry, so the previous code no longer resolves back to it.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

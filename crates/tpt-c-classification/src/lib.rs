@@ -146,6 +146,14 @@ impl ProjectClassificationMap {
     /// Register a mapping from a project category to a classification.
     pub fn insert(&mut self, category: impl Into<String>, classification: Classification) {
         let category = category.into();
+        // Re-mapping a category must drop its old reverse entry, or the old
+        // code would still resolve back to this category.
+        if let Some(previous) = self.forward.get(&category) {
+            let old_key = (previous.system, previous.code.clone());
+            if self.reverse.get(&old_key) == Some(&category) {
+                self.reverse.remove(&old_key);
+            }
+        }
         self.reverse.insert(
             (classification.system, classification.code.clone()),
             category.clone(),
@@ -192,6 +200,25 @@ mod tests {
         assert_eq!(
             m.category_for(ClassificationSystem::MasterFormat, "03 30 00"),
             Some(&"foundation-slab".to_string())
+        );
+    }
+
+    #[test]
+    fn remapping_a_category_drops_its_old_reverse_entry() {
+        let mut map = ProjectClassificationMap::new();
+        map.insert(
+            "Slab",
+            Classification::new(ClassificationSystem::MasterFormat, "03 30 00"),
+        );
+        map.insert(
+            "Slab",
+            Classification::new(ClassificationSystem::MasterFormat, "03 31 00"),
+        );
+        assert_eq!(map.classify("Slab").unwrap().code, "03 31 00");
+        assert_eq!(
+            map.reverse
+                .get(&(ClassificationSystem::MasterFormat, "03 30 00".to_string())),
+            None
         );
     }
 }

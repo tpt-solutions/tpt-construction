@@ -132,9 +132,10 @@ impl VerticalElement {
                 grade_out,
                 length,
             } => {
-                let _t = (d / length).clamp(0.0, 1.0);
+                // Parabola with entry grade g1 and exit grade g2 over length L:
+                // z(d) = z0 + g1*d + (g2 - g1) / (2L) * d^2.
                 let a = grade_in;
-                let b = (grade_out - grade_in) / length;
+                let b = (grade_out - grade_in) / (2.0 * length);
                 start_elevation + a * d + b * d * d
             }
         }
@@ -166,9 +167,13 @@ impl Station {
 
     /// Station formatted as `km+00.0`.
     pub fn format(&self) -> String {
-        let k = self.0 / 1000;
-        let r = (self.0 % 1000) as f64;
-        format!("{k}+{r:.1}")
+        // Format the magnitude and prefix the sign, so -1500 m is "-1+500.0"
+        // rather than "-1+-500.0".
+        let sign = if self.0 < 0 { "-" } else { "" };
+        let abs = self.0.unsigned_abs();
+        let k = abs / 1000;
+        let r = (abs % 1000) as f64;
+        format!("{sign}{k}+{r:.1}")
     }
 }
 
@@ -253,8 +258,10 @@ mod tests {
         assert_eq!(el.elevation_at(0.0), 100.0);
         assert_eq!(
             el.elevation_at(50.0),
-            100.0 + 0.03 * 50.0 + (-0.05 / 100.0) * 2500.0
+            100.0 + 0.03 * 50.0 + (-0.05 / 200.0) * 2500.0
         );
+        // Textbook check: at the end of the curve the elevation is 100.5.
+        assert!((el.elevation_at(100.0) - 100.5).abs() < 1e-9);
     }
 
     #[test]
@@ -269,5 +276,11 @@ mod tests {
         assert!((se.rate_at(0.0) - (-0.02)).abs() < 1e-9);
         assert!((se.rate_at(100.0) - 0.06).abs() < 1e-9);
         assert!((se.rate_at(50.0) - 0.02).abs() < 1e-9);
+    }
+
+    #[test]
+    fn negative_station_formats_with_a_single_sign() {
+        assert_eq!(Station(-1500).format(), "-1+500.0");
+        assert_eq!(Station(1500).format(), "1+500.0");
     }
 }

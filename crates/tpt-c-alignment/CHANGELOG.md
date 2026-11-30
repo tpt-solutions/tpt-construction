@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Vertical curve elevation used (g2 - g1) / L; the parabola needs (g2 - g1) / (2L). Test expectations corrected.
+- Station::format prints a single sign for negative stations (-1+500.0, not -1+-500.0).
+
 ## [0.1.0] - 2026-09-17
 
 ### Added
