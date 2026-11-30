@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Malformed-input tests (`tests/malformed_input.rs`): every truncation, deletion and
+  value substitution of a sample DXF must not panic.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

@@ -145,9 +145,9 @@ impl DxfDocument {
                     for w in points.windows(2) {
                         out.push(([w[0][0], w[0][1], 0.0], [w[1][0], w[1][1], 0.0]));
                     }
-                    if *closed && points.len() > 1 {
-                        let a = points.first().unwrap();
-                        let b = points.last().unwrap();
+                    if let (true, true, Some(a), Some(b)) =
+                        (*closed, points.len() > 1, points.first(), points.last())
+                    {
                         out.push(([a[0], a[1], 0.0], [b[0], b[1], 0.0]));
                     }
                 }

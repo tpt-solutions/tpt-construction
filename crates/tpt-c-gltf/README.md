@@ -15,7 +15,7 @@ Part of the [tpt-construction](../../README.md) workspace.
 - `export(&Project) -> GltfDocument`: one glTF node per element plus a project root node
 - Per-element scale from `Length` / `Height` / `Width` property values (unit-cube fallback)
 - Element metadata mirrored into node `extras`: category, storey, external id, classification
-- `GltfDocument::to_json()`: standards-compliant glTF 2.0 JSON (`asset`, `scene`/`scenes`,
+- `GltfDocument::to_json() -> Result<String, GltfError>`: standards-compliant glTF 2.0 JSON (`asset`, `scene`/`scenes`,
   `nodes`, `meshes`, `accessors`, `bufferViews`, `buffers`)
 - Single embedded geometry buffer as a base64 data URI: 8-position unit cube with
   12 triangles (36 `u16` indices), correct min/max accessors and ARRAY_BUFFER targets
@@ -46,9 +46,11 @@ project.add_element(
 
 // Each element becomes a node scaling the shared unit-cube mesh.
 let doc = export(&project);
-let json = doc.to_json();
+let json = doc.to_json()?;
 // `json` is valid glTF 2.0: asset.version == "2.0", two nodes
 // (the wall + the project root), wall scale == [10.0, 3.0, 0.3].
+// `to_json` returns `Err(GltfError::NonFinite { .. })` instead of panicking
+// when a dimension is NaN or infinite.
 ```
 
 ## Crate relationships

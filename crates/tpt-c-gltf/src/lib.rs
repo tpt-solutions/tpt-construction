@@ -326,10 +326,63 @@ fn base64_encode(input: &[u8]) -> String {
     out
 }
 
+/// Errors produced while serializing a glTF document.
+#[derive(Debug, thiserror::Error)]
+pub enum GltfError {
+    /// A floating-point value that glTF cannot represent (NaN or infinity).
+    #[error("non-finite value in glTF field `{field}`")]
+    NonFinite {
+        /// Name of the offending document field.
+        field: &'static str,
+    },
+    /// The document could not be serialized to JSON.
+    #[error("glTF JSON serialization failed: {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+fn ensure_finite(values: &[f64], field: &'static str) -> Result<(), GltfError> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err(GltfError::NonFinite { field })
+    }
+}
+
 impl GltfDocument {
-    /// Serialize the document to glTF 2.0 JSON.
-    pub fn to_json(&self) -> String {
-        serde_json::to_string_pretty(self).expect("glTF serialization")
+    /// Check that every floating-point field is finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GltfError::NonFinite`] naming the first offending field.
+    pub fn validate(&self) -> Result<(), GltfError> {
+        for node in &self.nodes {
+            if let Some(scale) = &node.scale {
+                ensure_finite(scale, "nodes[].scale")?;
+            }
+            if let Some(t) = &node.translation {
+                ensure_finite(t, "nodes[].translation")?;
+            }
+        }
+        for accessor in &self.accessors {
+            if let Some(min) = &accessor.min {
+                ensure_finite(min, "accessors[].min")?;
+            }
+            if let Some(max) = &accessor.max {
+                ensure_finite(max, "accessors[].max")?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Serialize the document to pretty-printed glTF 2.0 JSON.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GltfError::NonFinite`] if any float field is NaN or infinite,
+    /// or [`GltfError::Json`] if serialization fails.
+    pub fn to_json(&self) -> Result<String, GltfError> {
+        self.validate()?;
+        Ok(serde_json::to_string_pretty(self)?)
     }
 }
 
@@ -357,7 +410,7 @@ mod tests {
         p.add_element(e);
 
         let doc = export(&p);
-        let json = doc.to_json();
+        let json = doc.to_json().expect("finite document serializes");
         let value: Value = serde_json::from_str(&json).expect("valid json");
         assert_eq!(value["asset"]["version"], "2.0");
         // One element node + one project root node.
@@ -368,6 +421,21 @@ mod tests {
         assert_eq!(wall["scale"][1], 3.0);
         assert_eq!(wall["scale"][2], 0.3);
         assert_eq!(wall["extras"]["category"], "Wall");
+    }
+
+    #[test]
+    fn non_finite_dimension_is_an_error_not_a_panic() {
+        let mut p = Project::new(ProjectId::nil(), "Demo");
+        let e = tpt_c_model::Element::new(IdFactory::element(), "W2", "Wall").with_property_set(
+            PropertySet::new("Dims").with("Length", PropertyValue::Number(f64::INFINITY)),
+        );
+        p.add_element(e);
+
+        let doc = export(&p);
+        match doc.to_json() {
+            Err(GltfError::NonFinite { field }) => assert_eq!(field, "nodes[].scale"),
+            other => panic!("expected NonFinite error, got {other:?}"),
+        }
     }
 
     #[test]

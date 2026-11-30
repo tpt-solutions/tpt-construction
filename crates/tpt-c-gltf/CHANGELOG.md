@@ -6,6 +6,18 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+
+- `GltfDocument::to_json()` now returns `Result<String, GltfError>` instead of
+  panicking via `expect`; non-finite (NaN/infinite) float fields are reported as
+  `GltfError::NonFinite`.
+
+### Added
+
+- `GltfDocument::validate()` checks node scales/translations and accessor bounds
+  are finite.
+- `GltfError` error type.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

@@ -144,7 +144,7 @@ impl<'a> Reader<'a> {
 /// Parse a LAS buffer into a header and point list.
 pub fn read_las(data: &[u8]) -> Result<(LasHeader, Vec<LasPoint>)> {
     let mut r = Reader { b: data, pos: 0 };
-    let sig = &data[..4];
+    let sig = data.get(..4).ok_or(LasError::Truncated)?;
     if sig != b"LASF" {
         return Err(LasError::BadSignature);
     }
@@ -188,10 +188,14 @@ pub fn read_las(data: &[u8]) -> Result<(LasHeader, Vec<LasPoint>)> {
         max,
     };
 
-    let mut points = Vec::with_capacity(point_count as usize);
+    // Bound the up-front allocation by what the buffer can actually hold so a
+    // corrupt point count cannot trigger a huge allocation.
+    let max_records = data.len().saturating_sub(offset_to_points as usize) / record_len;
+    let mut points = Vec::with_capacity((point_count as usize).min(max_records));
     let mut p = offset_to_points as usize;
     for _ in 0..point_count {
-        if p + record_len > data.len() {
+        let end = p.checked_add(record_len).ok_or(LasError::Truncated)?;
+        if end > data.len() {
             return Err(LasError::Truncated);
         }
         let mut pr = Reader { b: data, pos: p };
@@ -215,17 +219,18 @@ pub fn read_las(data: &[u8]) -> Result<(LasHeader, Vec<LasPoint>)> {
             number_of_returns: number_of_returns.max(1),
             classification,
         });
-        p += record_len;
+        p = end;
     }
     Ok((header, points))
 }
 
+/// Size in bytes of the ASPRS point data record for formats 0-3.
 fn base_point_len(format: u8) -> usize {
-    // Format 0/1 = 20 bytes, 2/3 = 28 bytes (adds RGB).
-    if format <= 1 {
-        20
-    } else {
-        28
+    match format {
+        1 => 28,
+        2 => 26,
+        3 => 34,
+        _ => 20,
     }
 }
 
@@ -242,63 +247,79 @@ pub fn approximate_volume(header: &LasHeader) -> f64 {
 mod tests {
     use super::*;
 
-    fn build_sample() -> Vec<u8> {
+    const HEADER_LEN: usize = 227;
+
+    fn push_f64s(b: &mut Vec<u8>, vals: [f64; 3]) {
+        for v in vals {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+
+    /// Build a LAS 1.2 file: a 227-byte public header followed by `body`, the
+    /// bytes after the header (padding and point records).
+    fn build_file(
+        point_format: u8,
+        record_len: u16,
+        point_count: u32,
+        offset_to_points: u32,
+        scale: f64,
+        offset: [f64; 3],
+        body: &[u8],
+    ) -> Vec<u8> {
         let mut b = Vec::new();
         b.extend_from_slice(b"LASF");
-        b.extend_from_slice(&0u16.to_le_bytes()); // source id
-        b.extend_from_slice(&0u16.to_le_bytes()); // global encoding
-        b.extend_from_slice(&[0u8; 16]); // project id
+        b.extend_from_slice(&[0u8; 2 + 2 + 16]); // source id, encoding, project id
         b.push(1); // version major
         b.push(2); // version minor
-        b.extend_from_slice(&[0u8; 32]); // system
-        b.extend_from_slice(&[0u8; 32]); // software
-        b.extend_from_slice(&0u16.to_le_bytes()); // creation day
-        b.extend_from_slice(&0u16.to_le_bytes()); // creation year
-        b.extend_from_slice(&227u16.to_le_bytes()); // header size (4 + 223 field bytes)
-        b.extend_from_slice(&227u32.to_le_bytes()); // offset to points = end of this 227-byte header
-        b.extend_from_slice(&0u32.to_le_bytes()); // var length records
-        b.push(0); // point format
-        b.extend_from_slice(&20u16.to_le_bytes()); // record length
-        b.extend_from_slice(&2u32.to_le_bytes()); // point count
-        b.extend_from_slice(&[0u8; 20]); // points by return
-        for s in [0.01f64, 0.01, 0.01] {
-            b.extend_from_slice(&s.to_le_bytes());
-        }
-        for o in [0.0f64, 0.0, 0.0] {
-            b.extend_from_slice(&o.to_le_bytes());
-        }
-        for mn in [0.0f64, 0.0, 0.0] {
-            b.extend_from_slice(&mn.to_le_bytes());
-        }
-        for mx in [10.0f64, 10.0, 5.0] {
-            b.extend_from_slice(&mx.to_le_bytes());
-        }
-        // Point 0: x=100 (=>1.0), y=200 (=>2.0), z=300 (=>3.0)
-        for v in [100i32, 200, 300] {
-            b.extend_from_slice(&v.to_le_bytes());
-        }
-        b.extend_from_slice(&0u16.to_le_bytes()); // intensity
-        b.push(0b0000_1001); // return number 1, returns 1 (scan dir / edge in bits 6-7)
-        b.push(classification::GROUND); // classification
-        b.push(0); // scan angle rank
-        b.push(0); // user data
-        b.extend_from_slice(&0u16.to_le_bytes()); // point source id
-                                                  // Point 1: x=200 (=>2.0), y=300 (=>3.0), z=400 (=>4.0)
-        for v in [200i32, 300, 400] {
-            b.extend_from_slice(&v.to_le_bytes());
-        }
-        b.extend_from_slice(&0u16.to_le_bytes());
-        b.push(0b0000_1001);
-        b.push(classification::BUILDING);
-        b.push(0); // scan angle rank
-        b.push(0); // user data
-        b.extend_from_slice(&0u16.to_le_bytes()); // point source id
+        b.extend_from_slice(&[0u8; 32 + 32 + 2 + 2]); // system, software, creation date
+        b.extend_from_slice(&(HEADER_LEN as u16).to_le_bytes()); // header size
+        b.extend_from_slice(&offset_to_points.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes()); // VLR count
+        b.push(point_format);
+        b.extend_from_slice(&record_len.to_le_bytes());
+        b.extend_from_slice(&point_count.to_le_bytes());
+        b.extend_from_slice(&[0u8; 20]); // legacy points by return
+        push_f64s(&mut b, [scale; 3]);
+        push_f64s(&mut b, offset);
+        push_f64s(&mut b, [0.0; 3]); // min
+        push_f64s(&mut b, [10.0, 10.0, 5.0]); // max
+        assert_eq!(b.len(), HEADER_LEN);
+        b.extend_from_slice(body);
         b
+    }
+
+    /// One point record: x/y/z as scaled integers, then the bit byte and
+    /// classification, zero-padded to `size` bytes.
+    fn record(x: i32, y: i32, z: i32, intensity: u16, bits: u8, class: u8, size: usize) -> Vec<u8> {
+        let mut r = Vec::new();
+        r.extend_from_slice(&x.to_le_bytes());
+        r.extend_from_slice(&y.to_le_bytes());
+        r.extend_from_slice(&z.to_le_bytes());
+        r.extend_from_slice(&intensity.to_le_bytes());
+        r.push(bits);
+        r.push(class);
+        r.resize(size, 0);
+        r
+    }
+
+    /// Two format-0 records: (1.0, 2.0, 3.0) ground and (2.0, 3.0, 4.0) building.
+    fn sample_bytes() -> Vec<u8> {
+        let mut body = record(100, 200, 300, 0, 0b0000_1001, classification::GROUND, 20);
+        body.extend(record(
+            200,
+            300,
+            400,
+            0,
+            0b0000_1001,
+            classification::BUILDING,
+            20,
+        ));
+        build_file(0, 20, 2, 227, 0.01, [0.0; 3], &body)
     }
 
     #[test]
     fn round_trip_points() {
-        let buf = build_sample();
+        let buf = sample_bytes();
         let (h, pts) = read_las(&buf).unwrap();
         assert_eq!(h.point_count, 2);
         assert!((pts[0].x - 1.0).abs() < 1e-9);
@@ -310,7 +331,270 @@ mod tests {
     }
 
     #[test]
+    fn header_fields_are_parsed() {
+        let (h, _) = read_las(&sample_bytes()).unwrap();
+        assert_eq!(h.version_major, 1);
+        assert_eq!(h.version_minor, 2);
+        assert_eq!(h.offset_to_points, 227);
+        assert_eq!(h.point_format, 0);
+        assert_eq!(h.point_record_length, 20);
+        assert_eq!(h.point_count, 2);
+        assert_eq!(h.scale, [0.01; 3]);
+        assert_eq!(h.offset, [0.0; 3]);
+    }
+
+    #[test]
     fn bad_signature() {
         assert_eq!(read_las(b"XXXX").unwrap_err(), LasError::BadSignature);
+    }
+
+    #[test]
+    fn signature_must_match_exactly() {
+        for sig in [b"LASX", b"lasf", b"LAS\0", b"FSAL"] {
+            let mut buf = sample_bytes();
+            buf[..4].copy_from_slice(sig);
+            assert_eq!(read_las(&buf).unwrap_err(), LasError::BadSignature);
+        }
+    }
+
+    #[test]
+    fn inputs_shorter_than_signature_are_truncated() {
+        for n in 0..4 {
+            assert_eq!(read_las(&b"LASF"[..n]).unwrap_err(), LasError::Truncated);
+        }
+    }
+
+    #[test]
+    fn every_truncated_header_prefix_is_rejected() {
+        let buf = sample_bytes();
+        for n in 0..HEADER_LEN {
+            assert_eq!(
+                read_las(&buf[..n]).unwrap_err(),
+                LasError::Truncated,
+                "prefix length {n}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_truncated_point_prefix_is_rejected() {
+        let buf = sample_bytes();
+        for n in HEADER_LEN..buf.len() {
+            assert_eq!(
+                read_las(&buf[..n]).unwrap_err(),
+                LasError::Truncated,
+                "prefix length {n}"
+            );
+        }
+    }
+
+    #[test]
+    fn point_count_beyond_data_is_truncated() {
+        let body = record(100, 200, 300, 0, 0b0000_1001, classification::GROUND, 20);
+        let buf = build_file(0, 20, u32::MAX, 227, 0.01, [0.0; 3], &body);
+        assert_eq!(read_las(&buf).unwrap_err(), LasError::Truncated);
+    }
+
+    #[test]
+    fn trailing_records_beyond_point_count_are_ignored() {
+        let mut buf = sample_bytes();
+        // Point count is the little-endian u32 at byte offset 107.
+        buf[107..111].copy_from_slice(&1u32.to_le_bytes());
+        let (h, pts) = read_las(&buf).unwrap();
+        assert_eq!(h.point_count, 1);
+        assert_eq!(pts.len(), 1);
+        assert_eq!(pts[0].classification, classification::GROUND);
+    }
+
+    #[test]
+    fn zero_point_count_yields_no_points() {
+        let buf = build_file(0, 20, 0, 227, 0.01, [0.0; 3], &[]);
+        let (h, pts) = read_las(&buf).unwrap();
+        assert_eq!(h.point_count, 0);
+        assert!(pts.is_empty());
+    }
+
+    #[test]
+    fn offset_past_end_of_file_is_truncated() {
+        let body = record(100, 200, 300, 0, 0b0000_1001, classification::GROUND, 20);
+        let past_end = build_file(0, 20, 1, 100_000, 0.01, [0.0; 3], &body);
+        assert_eq!(read_las(&past_end).unwrap_err(), LasError::Truncated);
+        let max_offset = build_file(0, 20, 1, u32::MAX, 0.01, [0.0; 3], &body);
+        assert_eq!(read_las(&max_offset).unwrap_err(), LasError::Truncated);
+    }
+
+    #[test]
+    fn offset_to_points_locates_records() {
+        let mut body = vec![0xAB; 13];
+        body.extend(sample_bytes().split_off(HEADER_LEN));
+        let buf = build_file(0, 20, 2, 227 + 13, 0.01, [0.0; 3], &body);
+        let (_, pts) = read_las(&buf).unwrap();
+        assert_eq!(pts.len(), 2);
+        assert!((pts[0].x - 1.0).abs() < 1e-9);
+        assert!((pts[1].x - 2.0).abs() < 1e-9);
+        assert_eq!(pts[1].classification, classification::BUILDING);
+    }
+
+    #[test]
+    fn unsupported_point_formats_are_rejected() {
+        for fmt in [4u8, 5, 6, 7, 8, 9, 10, 255] {
+            let buf = build_file(fmt, 20, 0, 227, 0.01, [0.0; 3], &[]);
+            assert_eq!(
+                read_las(&buf).unwrap_err(),
+                LasError::UnsupportedFormat(fmt)
+            );
+        }
+    }
+
+    #[test]
+    fn zero_record_length_uses_format_default_stride() {
+        // ASPRS record sizes: format 0 = 20, 1 = 28, 2 = 26, 3 = 34 bytes.
+        for (fmt, size) in [(0u8, 20usize), (1, 28), (2, 26), (3, 34)] {
+            let mut body = record(100, 200, 300, 7, 0b0000_1001, classification::GROUND, size);
+            body.extend(record(
+                200,
+                300,
+                400,
+                8,
+                0b0000_1001,
+                classification::BUILDING,
+                size,
+            ));
+            let buf = build_file(fmt, 0, 2, 227, 0.01, [0.0; 3], &body);
+            let (h, pts) = read_las(&buf).unwrap();
+            assert_eq!(h.point_record_length, 0);
+            assert_eq!(pts.len(), 2, "format {fmt}");
+            assert!((pts[1].x - 2.0).abs() < 1e-9, "format {fmt}");
+            assert_eq!(pts[1].intensity, 8, "format {fmt}");
+            assert_eq!(pts[1].classification, classification::BUILDING);
+        }
+    }
+
+    #[test]
+    fn explicit_record_length_sets_stride() {
+        // 24-byte records in format 0 leave four padding bytes per record.
+        let mut body = record(100, 200, 300, 0, 0b0000_1001, classification::GROUND, 24);
+        body.extend(record(
+            200,
+            300,
+            400,
+            0,
+            0b0000_1001,
+            classification::BUILDING,
+            24,
+        ));
+        let buf = build_file(0, 24, 2, 227, 0.01, [0.0; 3], &body);
+        let (h, pts) = read_las(&buf).unwrap();
+        assert_eq!(h.point_record_length, 24);
+        assert_eq!(pts.len(), 2);
+        assert!((pts[1].z - 4.0).abs() < 1e-9);
+        assert_eq!(pts[1].classification, classification::BUILDING);
+    }
+
+    #[test]
+    fn scale_and_offset_are_applied_to_integer_coordinates() {
+        let body = record(123_456, -500, 0, 0, 0b0000_1001, classification::GROUND, 20);
+        let buf = build_file(0, 20, 1, 227, 0.001, [1000.0, -2000.0, 50.0], &body);
+        let (h, pts) = read_las(&buf).unwrap();
+        assert_eq!(h.scale, [0.001; 3]);
+        assert_eq!(h.offset, [1000.0, -2000.0, 50.0]);
+        assert!((pts[0].x - 1123.456).abs() < 1e-9);
+        assert!((pts[0].y - (-2000.5)).abs() < 1e-9);
+        assert!((pts[0].z - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn return_number_and_count_are_decoded_from_bit_fields() {
+        // Bits 0-2 return number, bits 3-5 number of returns, bits 6-7 scan flags.
+        let cases = [
+            ((3u8 << 6) | (5 << 3) | 4, 4u8, 5u8),
+            ((2 << 6) | (1 << 3) | 1, 1, 1),
+            (0b0000_1000, 1, 1), // return number 0 is reported as 1
+            ((1 << 3) | 3, 3, 1),
+        ];
+        for (bits, ret, count) in cases {
+            let body = record(0, 0, 0, 0, bits, classification::GROUND, 20);
+            let buf = build_file(0, 20, 1, 227, 0.01, [0.0; 3], &body);
+            let (_, pts) = read_las(&buf).unwrap();
+            assert_eq!(pts[0].return_number, ret, "bits {bits:#010b}");
+            assert_eq!(pts[0].number_of_returns, count, "bits {bits:#010b}");
+        }
+    }
+
+    #[test]
+    fn intensity_and_classification_are_read_verbatim() {
+        let body = record(0, 0, 0, 0xBEEF, 0b0000_1001, classification::WATER, 20);
+        let buf = build_file(0, 20, 1, 227, 0.01, [0.0; 3], &body);
+        let (_, pts) = read_las(&buf).unwrap();
+        assert_eq!(pts[0].intensity, 0xBEEF);
+        assert_eq!(pts[0].classification, 9);
+    }
+
+    #[test]
+    fn approximate_volume_is_bounding_box_product() {
+        let (mut h, _) = read_las(&sample_bytes()).unwrap();
+        h.min = [1.0, 1.0, 1.0];
+        h.max = [4.0, 5.0, 7.0];
+        assert!((approximate_volume(&h) - 72.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn approximate_volume_is_zero_for_degenerate_or_inverted_bounds() {
+        let (mut h, _) = read_las(&sample_bytes()).unwrap();
+        h.min = [0.0, 20.0, 0.0];
+        h.max = [10.0, 10.0, 5.0];
+        assert_eq!(approximate_volume(&h), 0.0, "inverted y bounds");
+        h.min = [0.0, 0.0, 3.0];
+        h.max = [10.0, 10.0, 3.0];
+        assert_eq!(approximate_volume(&h), 0.0, "flat z bounds");
+    }
+
+    #[test]
+    fn classification_codes_match_asprs_table() {
+        assert_eq!(classification::NEVER_CLASSIFIED, 0);
+        assert_eq!(classification::UNCLASSIFIED, 1);
+        assert_eq!(classification::GROUND, 2);
+        assert_eq!(classification::LOW_VEGETATION, 3);
+        assert_eq!(classification::MED_VEGETATION, 4);
+        assert_eq!(classification::HIGH_VEGETATION, 5);
+        assert_eq!(classification::BUILDING, 6);
+        assert_eq!(classification::WATER, 9);
+    }
+
+    #[test]
+    fn mutated_and_truncated_inputs_never_panic() {
+        // Deterministic xorshift so any failure is reproducible.
+        let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let format1 = build_file(
+            1,
+            0,
+            1,
+            227,
+            0.01,
+            [0.0; 3],
+            &record(5, 6, 7, 1, 0b0000_1001, classification::GROUND, 28),
+        );
+        for seed in [sample_bytes(), format1] {
+            for _ in 0..2_000 {
+                let mut buf = seed.clone();
+                for _ in 0..(next() % 4 + 1) {
+                    let idx = next() as usize % buf.len();
+                    buf[idx] = next() as u8;
+                }
+                if next() % 4 == 0 {
+                    let cut = next() as usize % (buf.len() + 1);
+                    buf.truncate(cut);
+                }
+                if let Ok((h, pts)) = read_las(&buf) {
+                    assert_eq!(pts.len(), h.point_count as usize);
+                }
+            }
+        }
     }
 }

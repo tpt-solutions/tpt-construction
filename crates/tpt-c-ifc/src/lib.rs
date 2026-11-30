@@ -427,9 +427,11 @@ impl<'a> Parser<'a> {
                 self.skip_ws();
                 if self.peek_char(0) == Some('(') {
                     self.pos += 1;
-                    let inner = self.parse_value_list(')')?;
+                    let mut inner = self.parse_value_list(')')?;
                     if inner.len() == 1 {
-                        return Ok(inner.into_iter().next().unwrap());
+                        if let Some(only) = inner.pop() {
+                            return Ok(only);
+                        }
                     }
                     return Ok(StepValue::List(inner));
                 }

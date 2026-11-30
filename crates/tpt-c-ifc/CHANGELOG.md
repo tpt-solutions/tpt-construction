@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Malformed-input tests (`tests/malformed_input.rs`): every truncation, single-character
+  deletion and stray-character substitution of the sample file must not panic.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

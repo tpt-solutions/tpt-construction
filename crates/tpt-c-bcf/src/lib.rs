@@ -467,6 +467,14 @@ impl<'a> XmlParser<'a> {
         let mut text = String::new();
         loop {
             self.skip_ws();
+            if self.pos >= self.s.len() {
+                // Without this check, text parsing consumes nothing at end of
+                // input and the loop never terminates on a truncated document.
+                return Err(BcfError::Xml(
+                    self.pos,
+                    format!("unexpected end of input inside <{name}>"),
+                ));
+            }
             if self.peek(0) == Some('<') && self.peek(1) == Some('/') {
                 // closing tag
                 self.pos += 2;
@@ -531,7 +539,7 @@ impl<'a> XmlParser<'a> {
             self.pos += 1;
             self.skip_ws();
             let quote = match self.peek(0) {
-                Some('"') | Some('\'') => self.peek(0).unwrap(),
+                Some(q @ ('"' | '\'')) => q,
                 _ => return Err(BcfError::Xml(self.pos, "expected attribute quote".into())),
             };
             self.pos += 1;
