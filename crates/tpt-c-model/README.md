@@ -74,3 +74,14 @@ Stable Rust 1.82+ (workspace MSRV).
 ## License
 
 Dual-licensed `MIT OR Apache-2.0` (see [LICENSE-MIT](../../LICENSE-MIT) / [LICENSE-APACHE](../../LICENSE-APACHE)).
+
+## Graph and mock projects
+
+- `graph::ModelGraph::from_project` builds an adjacency graph of the project:
+  containment (project, site, building, storey, element), material and
+  property/quantity-set relations. Names are interned, and queries include
+  `containers_of`, `elements_with_material`, `elements_with_property_set` and
+  `elements_with_quantity_set`.
+- `mock::mock_project(elements, storeys)` builds a deterministic synthetic
+  project for scale tests. It is a fixture, not a real building.
+

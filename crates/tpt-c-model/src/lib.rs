@@ -14,6 +14,9 @@ use tpt_c_core::{ElementId, Identified, ProjectId};
 use tpt_c_ids::ExternalId;
 use tpt_c_units::{Area, Count, Duration, Length, Mass, Volume};
 
+pub mod graph;
+pub mod mock;
+
 /// A typed property value carried in a property set.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
