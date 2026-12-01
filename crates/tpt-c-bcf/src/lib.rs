@@ -104,6 +104,10 @@ impl TopicPriority {
     }
 }
 
+/// Namespace for topic guids derived from workflow issue ids (see [`BcfMarkup::clash`]).
+const CLASH_NAMESPACE: uuid::Uuid =
+    uuid::Uuid::from_u128(0x6c1a_0e57_93bd_4f2a_8d1e_5b7c_0a9f_3e21);
+
 /// A BCF topic — the central coordination issue.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BcfTopic {
@@ -182,6 +186,39 @@ pub struct BcfMarkup {
 }
 
 impl BcfMarkup {
+    /// Open a markup for a mesh clash between two items.
+    ///
+    /// The topic is typed `Clash` and starts `Open`. Its guid is a version 5 UUID
+    /// of the workflow issue id `clash:<a>:<b>`, so the topic and the workflow issue
+    /// that `tpt-c-workflow::clash_issue` opens for the same pair share one key.
+    /// The clash points are recorded in the description.
+    pub fn clash(
+        a: &str,
+        b: &str,
+        created_by: &str,
+        creation_date: &str,
+        description: Option<String>,
+    ) -> Self {
+        let issue_id = format!("clash:{a}:{b}");
+        let guid = uuid::Uuid::new_v5(&CLASH_NAMESPACE, issue_id.as_bytes()).to_string();
+        Self {
+            topic: BcfTopic {
+                guid,
+                title: format!("Clash between {a} and {b}"),
+                topic_type: Some("Clash".to_string()),
+                status: TopicStatus::Open,
+                priority: None,
+                created_by: Some(created_by.to_string()),
+                creation_date: Some(creation_date.to_string()),
+                assigned_to: None,
+                due_date: None,
+                description,
+            },
+            comments: Vec::new(),
+            viewpoints: Vec::new(),
+        }
+    }
+
     /// Parse a BCF markup document from XML.
     pub fn from_xml(input: &str) -> Result<Self, BcfError> {
         let root = XmlParser::parse(input)?;
@@ -632,5 +669,45 @@ mod tests {
         let m = BcfMarkup::from_xml(include_str!("../../../test-data/bcf/markup.bcf"))
             .expect("fixture");
         assert!(!m.topic.guid.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod clash_topic_tests {
+    use super::*;
+
+    #[test]
+    fn clash_topic_is_typed_open_and_keyed_by_the_issue_id() {
+        let m = BcfMarkup::clash(
+            "beam-1",
+            "duct-7",
+            "clash-check",
+            "2026-12-01T00:00:00Z",
+            None,
+        );
+        assert_eq!(m.topic.topic_type.as_deref(), Some("Clash"));
+        assert_eq!(m.topic.status, TopicStatus::Open);
+        let again = BcfMarkup::clash("beam-1", "duct-7", "x", "y", None);
+        assert_eq!(m.topic.guid, again.topic.guid);
+        let other = BcfMarkup::clash("duct-7", "beam-1", "x", "y", None);
+        assert_ne!(
+            m.topic.guid, other.topic.guid,
+            "order of the pair matters, as in the workflow id"
+        );
+        assert!(m.topic.guid.parse::<uuid::Uuid>().is_ok());
+    }
+
+    #[test]
+    fn clash_topic_round_trips_through_xml() {
+        let m = BcfMarkup::clash(
+            "wall-3",
+            "pipe-9",
+            "clash-check",
+            "2026-12-01T00:00:00Z",
+            Some("Clearance 12 mm".into()),
+        );
+        let back = BcfMarkup::from_xml(&m.to_xml()).expect("parses its own output");
+        assert_eq!(back.topic.guid, m.topic.guid);
+        assert_eq!(back.topic.topic_type.as_deref(), Some("Clash"));
     }
 }

@@ -59,6 +59,13 @@ let xml = markup.to_xml();
 assert_eq!(BcfMarkup::from_xml(&xml).unwrap(), markup);
 ```
 
+## Clash topics
+
+`BcfMarkup::clash(a, b, ...)` opens a `Clash` topic, status `Open`. Its guid is a
+version 5 UUID of the workflow issue id `clash:<a>:<b>`, so it matches the issue that
+`tpt-c-workflow::clash_issue` opens for the same pair. The link is by that shared key;
+nothing is created automatically.
+
 ## Crate relationships
 
 - **Depends on:** `serde`, `thiserror`

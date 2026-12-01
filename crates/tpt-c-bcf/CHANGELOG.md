@@ -8,6 +8,8 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `BcfMarkup::clash`: a clash topic typed `Clash`, status `Open`, whose guid is a version 5 UUID of the workflow issue id `clash:<a>:<b>`, so it matches the issue `tpt-c-workflow::clash_issue` opens for the same pair.
+- Depends on `uuid`.
 - Malformed-input tests (`tests/malformed_input.rs`): every truncation, deletion and
   markup substitution of the sample markup must not panic.
 
