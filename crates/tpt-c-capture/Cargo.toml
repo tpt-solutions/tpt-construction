@@ -1,0 +1,20 @@
+[package]
+name = "tpt-c-capture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Mobile photogrammetry and phone LiDAR capture: EXIF, AR frame poses, depth maps, capture QA, ground-control georeferencing, COLMAP import and export"
+readme = "README.md"
+categories = ["science", "visualization"]
+keywords = ["photogrammetry", "lidar", "exif", "georeference", "construction"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tpt-c-pointcloud.workspace = true
+
+[lints]
+workspace = true

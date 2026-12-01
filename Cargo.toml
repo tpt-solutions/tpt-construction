@@ -65,6 +65,9 @@ members = [
      "crates/tpt-c-wasm",
      "crates/tpt-c-api",
     "crates/tpt-c-pointcloud",
+    "crates/tpt-c-capture",
+    "crates/tpt-c-scan",
+    "examples/scan-cut-fill",
  ]
 
 [workspace.package]
@@ -138,6 +141,8 @@ tpt-c-assets = { path = "crates/tpt-c-assets", version = "0.1.0" }
 tpt-c-wasm = { path = "crates/tpt-c-wasm", version = "0.1.0" }
 tpt-c-las = { path = "crates/tpt-c-las", version = "0.1.0" }
 tpt-c-pointcloud = { path = "crates/tpt-c-pointcloud", version = "0.1.0" }
+tpt-c-capture = { path = "crates/tpt-c-capture", version = "0.1.0" }
+tpt-c-scan = { path = "crates/tpt-c-scan", version = "0.1.0" }
 
 # Local sibling repository overrides.
 # Re-enable when ../tpt-math and ../tpt-engineering checkouts exist:

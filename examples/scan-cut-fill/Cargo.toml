@@ -1,0 +1,22 @@
+[package]
+name = "scan-cut-fill"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Compare a synthetic as-built point cloud with its design surface: deviation report, then cut/fill and mass haul from the same DEM"
+readme = "README.md"
+categories = ["command-line-utilities", "science"]
+keywords = ["construction", "lidar", "earthwork", "deviation"]
+publish = false
+
+[dependencies]
+tpt-c-earthwork.workspace = true
+tpt-c-geometry.workspace = true
+tpt-c-ids.workspace = true
+tpt-c-pointcloud.workspace = true
+tpt-c-scan.workspace = true
+
+[lints]
+workspace = true

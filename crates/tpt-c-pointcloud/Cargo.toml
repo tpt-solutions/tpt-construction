@@ -13,6 +13,7 @@ keywords = ["point-cloud", "lidar", "ply", "construction"]
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true
+quick-xml.workspace = true
 tpt-c-las.workspace = true
 
 [dev-dependencies]

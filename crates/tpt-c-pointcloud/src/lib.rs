@@ -9,22 +9,29 @@
 //! every coordinate is finite. Those invariants hold on construction, on
 //! [`PointCloud::push`], and on deserialization.
 //!
-//! Readers live in [`io`]: XYZ text, ASCII and little-endian binary PLY, and an
-//! adapter for [`tpt_c_las`] files. Processing lives in [`ops`]: voxel
+//! Readers live in [`io`] (XYZ text, ASCII and little-endian binary PLY, and an
+//! adapter for [`tpt_c_las`] files), [`pcd`] (PCD ASCII and binary) and [`e57`]
+//! (uncompressed E57 subset). Processing lives in [`ops`]: voxel
 //! downsampling, crop and attribute filters, statistical outlier removal, a
 //! uniform hash grid for radius queries, and seeded RANSAC plane fitting.
 //!
 //! Everything is deterministic and runs without threads or file access, so the
 //! crate compiles for `wasm32-unknown-unknown`.
 
+pub mod e57;
 pub mod io;
 pub mod ops;
+pub mod pcd;
+pub mod surface;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub use e57::e57_from_bytes;
 pub use io::{from_las, ply_from_bytes, xyz_from_str};
 pub use ops::{HashGrid, PlaneFit};
+pub use pcd::pcd_from_bytes;
+pub use surface::{CutFill, Dem, Plane, Tin};
 
 /// Errors raised while building, reading or processing point clouds.
 #[derive(Debug, Error, PartialEq)]
@@ -72,6 +79,15 @@ pub enum PointCloudError {
     /// A LAS file could not be read.
     #[error("LAS input: {0}")]
     Las(#[from] tpt_c_las::LasError),
+    /// A PCD file is malformed or truncated.
+    #[error("malformed PCD: {0}")]
+    Pcd(String),
+    /// An E57 file is malformed or truncated.
+    #[error("malformed E57: {0}")]
+    E57(String),
+    /// A file uses a feature this crate does not read. The message names it.
+    #[error("unsupported feature: {0}")]
+    Unsupported(String),
     /// A processing parameter is out of range.
     #[error("invalid parameter: {0}")]
     InvalidParameter(&'static str),

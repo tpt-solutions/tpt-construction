@@ -17,19 +17,32 @@ Part of the [tpt-construction](../../README.md) workspace.
     `red green blue`, `intensity`, and `classification` or `class`. Other elements
     and list properties are skipped by size.
   - `from_las`: adapter over `tpt-c-las` (LAS 1.2 and 1.4, point formats 0-10).
+  - `pcd_from_bytes`: PCD `DATA ascii` and `DATA binary`. Packed RGB is read from
+    its bits. `binary_compressed` is an explicit unsupported error.
+  - `e57_from_bytes`: uncompressed E57 subset (see Not supported below).
 - Processing (`ops`):
   - `voxel_downsample`: one point per voxel. Idempotent and bounded.
   - `crop`, `filter_classes`, `filter_intensity`.
   - `statistical_outlier_removal`: brute force, O(n²). Documented as such.
   - `HashGrid`: uniform hash grid with `radius_query`, checked against brute force.
   - `ransac_plane`: seeded and deterministic, with inlier indices.
+- Surfaces (`surface`):
+  - `estimate_normals`: PCA normals over radius neighbours, oriented upwards.
+  - `classify_ground_grid_min`: grid-minimum ground rule (simple; see its docs).
+  - `Dem::from_points`: mean elevation per cell, with empty cells left unset.
+  - `volume_against_plane` and `volume_against_dem`: cut and fill volumes.
+  - `Tin::from_dem`: regular-grid triangulation of a DEM, with 2D and 3D area.
 
 ## Not supported yet
 
-- PCD and E57 readers.
+- E57: `ScaledInteger` coordinates, `cartesianInvalidState` (points flagged
+  invalid are not filtered), compressed codecs, and more than one `data3D`
+  section (the first is read). The E57 reader is tested only against files built
+  to the spec layout in this crate, not yet against files from other exporters.
+- PCD: `binary_compressed` (LZF).
 - Big-endian PLY (returns `UnsupportedPly`).
-- PCA normals, ground classification, DEM raster, TIN, and volume against a
-  surface.
+- `Tin` is a regular-grid triangulation of the DEM, not a Delaunay triangulation
+  of irregular points.
 - Octree indexing (the hash grid is the only index).
 - Dropping return numbers, scan angle and NIR when converting from LAS. The
   neutral cloud does not store them.

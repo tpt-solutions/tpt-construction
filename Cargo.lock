@@ -246,6 +246,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "scan-cut-fill"
+version = "0.1.0"
+dependencies = [
+ "tpt-c-earthwork",
+ "tpt-c-geometry",
+ "tpt-c-ids",
+ "tpt-c-pointcloud",
+ "tpt-c-scan",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -427,6 +438,16 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "tpt-c-capture"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tpt-c-pointcloud",
 ]
 
 [[package]]
@@ -706,6 +727,7 @@ dependencies = [
 name = "tpt-c-pointcloud"
 version = "0.1.0"
 dependencies = [
+ "quick-xml",
  "serde",
  "serde_json",
  "thiserror",
@@ -746,6 +768,17 @@ dependencies = [
  "thiserror",
  "tpt-c-core",
  "tpt-c-ids",
+ "uuid",
+]
+
+[[package]]
+name = "tpt-c-scan"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "tpt-c-core",
+ "tpt-c-geometry",
  "uuid",
 ]
 
