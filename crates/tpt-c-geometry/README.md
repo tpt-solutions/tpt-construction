@@ -60,6 +60,13 @@ let clashes = detect_clashes(&boxes);
 assert_eq!(clashes.len(), 1);
 ```
 
+## Line of sight and clearance
+
+`clearance` gives `line_of_sight` (does a segment pass through any obstacle mesh),
+`mesh_clearance` (smallest surface distance between two meshes, zero when they
+touch) and `meets_clearance`. Clearance is an exact brute-force search over
+triangles, so use it on pairs the bounding-box broad phase has already selected.
+
 ## Crate relationships
 
 - **Depends on:** `serde`, `tpt-c-core` (for `ElementId` mesh/solid

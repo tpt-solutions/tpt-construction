@@ -500,6 +500,8 @@ impl<T: Clone> SpatialIndex<T> {
 pub mod bvh;
 pub use bvh::{detect_clashes_bvh, Bvh};
 
+pub mod boxes;
+pub mod clearance;
 pub mod mesh_clash;
 
 pub use mesh_clash::{detect_mesh_clashes, meshes_clash, triangles_clash, MeshClash};

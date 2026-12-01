@@ -8,6 +8,8 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `boxes` module: exact difference of axis-aligned boxes (`box_difference`, at most six pieces), box meshes (`box_mesh`, `boxes_mesh`), and `as_box` to test whether a mesh is an axis-aligned box. Tests cover disjoint, touching, interior, through and covering cuts.
+- `clearance` module: `line_of_sight` (segment versus obstacle meshes, reporting the first blocker), `triangle_distance` and `mesh_clearance` (exact minimum surface distance, zero when meshes touch), and `meets_clearance`. Tests cover blocked and clear sight lines, face, corner and edge distances, touching and empty meshes.
 - `bvh` module: `Bvh`, a median-split bounding-volume hierarchy with queries, and
   `detect_clashes_bvh`, a box-clash broad phase (about 50 ms for 100,000 boxes in
   release mode).
