@@ -30,6 +30,7 @@ tpt-c-pointcloud.workspace = true
 tpt-c-capture.workspace = true
 tpt-c-qto-export.workspace = true
 tpt-c-qto-rules-nz.workspace = true
+tpt-c-verify.workspace = true
 serde_json.workspace = true
 
 # Optional WASM binding layer. The core crates remain pure Rust and testable

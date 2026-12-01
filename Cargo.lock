@@ -1008,6 +1008,7 @@ dependencies = [
  "tpt-c-qto-rules-nz",
  "tpt-c-quantities",
  "tpt-c-schedule",
+ "tpt-c-verify",
  "wasm-bindgen",
  "web-sys",
 ]

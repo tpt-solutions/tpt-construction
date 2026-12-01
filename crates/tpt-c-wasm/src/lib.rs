@@ -257,6 +257,23 @@ pub fn qto_lines_json(model_json: &str) -> Result<String, String> {
     tpt_c_qto_export::to_json(&lines).map_err(|e| e.to_string())
 }
 
+/// Check a model against a declarative rule set (JSON data, so it crosses the
+/// boundary unchanged). Returns the compliance report as JSON.
+///
+/// # Errors
+///
+/// Returns a message if the model or rule set JSON is invalid, or the rule set
+/// is not valid (duplicate ids, non-finite limits, missing metadata).
+pub fn verify_json(model_json: &str, rules_json: &str) -> Result<String, String> {
+    let project = parse_model_json(model_json)?;
+    let set = tpt_c_verify::declarative::DeclarativeRuleSet::from_json(rules_json)
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    let report = tpt_c_verify::verify(&project, &set);
+    serde_json::to_string(&report).map_err(|e| e.to_string())
+}
+
 #[cfg(feature = "js")]
 mod js_bindings {
     use wasm_bindgen::prelude::*;
@@ -298,6 +315,12 @@ mod js_bindings {
     #[wasm_bindgen]
     pub fn qto_lines_json_js(model_json: &str) -> Result<String, JsValue> {
         super::qto_lines_json(model_json).map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// Declarative rule-set compliance report over model and rules JSON (WASM boundary).
+    #[wasm_bindgen]
+    pub fn verify_json_js(model_json: &str, rules_json: &str) -> Result<String, JsValue> {
+        super::verify_json(model_json, rules_json).map_err(|e| JsValue::from_str(&e))
     }
 
     /// Capture QA over frame-pose JSON (WASM boundary).

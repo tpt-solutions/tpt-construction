@@ -8,6 +8,7 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `verify_json` and the `verify_json_js` binding: run a declarative rule set (JSON) against a model (JSON) and return the compliance report.
 - `las_summary_json`, `pointcloud_downsample` and `capture_qa_json` (point-cloud
   and capture helpers, with `js` bindings), and `qto_lines_json` (model-level
   takeoff rules as a validated JSON envelope).
