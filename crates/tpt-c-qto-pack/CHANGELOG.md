@@ -8,6 +8,11 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- Measure kinds `count` (one per selected element) and `product` (one quantity
+  times another on the same element). Both are additive to format version 1, and
+  unknown fields are still refused. Tests cover the new measures and a refused
+  misspelt field.
+
 - `tpt pack install|update|check` accept https URLs (fetched with the system `curl`,
   capped at 5 MB, https only) and an optional `--sha256` that must match.
 - `origin.txt` beside each installed version: source, fetch time and hash.

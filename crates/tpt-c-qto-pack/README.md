@@ -116,6 +116,8 @@ ignore case:
 | `sum` | The named quantity |
 | `net_volume` | The named area, less openings above `min_opening_area_m2` in that element, times its first material layer's thickness |
 | `earthworks_cut`, `earthworks_fill` | Bank cut or fill between two elevation grids. Skipped when no grids are given |
+| `count` | One per selected element (for `each` units) |
+| `product` | The named `quantity` times the named `by` on the same element, for example `Length` times `Height`. An element missing either is skipped |
 
 ### Samples
 
@@ -159,7 +161,7 @@ takeoff conventions as data. Its output matches the built-in rules in
 
 ## Limits
 
-- Rule selection is deliberately simple: no arithmetic between quantities, and no
+- Rule selection is deliberately simple: products are limited to two quantities on one element, and no
   references between rules. A pack that needs those is a candidate for a new `kind`.
 - Packs are not signed. A hash identifies the exact file, but nothing proves who
   wrote it.

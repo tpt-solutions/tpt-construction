@@ -231,6 +231,16 @@ pub enum Measure {
     EarthworksCut,
     /// The bank fill between the two elevation grids. Needs grids at run time.
     EarthworksFill,
+    /// One per selected element, for `each` units.
+    Count,
+    /// The product of two quantities on the same element, for example
+    /// `Length` times `Height`. An element missing either quantity is skipped.
+    Product {
+        /// First quantity name.
+        quantity: String,
+        /// Second quantity name, multiplied into the first.
+        by: String,
+    },
 }
 
 /// A self-test: a small model, its openings, and the totals it must produce.
@@ -477,7 +487,15 @@ pub fn validate(m: &PackManifest) -> Result<(), PackError> {
                         ));
                     }
                 }
-                Measure::EarthworksCut | Measure::EarthworksFill => {}
+                Measure::Product { quantity, by } => {
+                    if quantity.trim().is_empty() || by.trim().is_empty() {
+                        return Err(invalid(
+                            format!("{tat}.measure"),
+                            "both quantity names must not be empty",
+                        ));
+                    }
+                }
+                Measure::EarthworksCut | Measure::EarthworksFill | Measure::Count => {}
             }
             if term.select.categories.iter().any(|c| c.trim().is_empty()) {
                 return Err(invalid(
@@ -599,6 +617,32 @@ pub fn run(pack: &Pack, inputs: &Inputs<'_>) -> Result<PackRun, PackError> {
                         };
                         let key = group_key(rule.group_by, inputs.project, e);
                         add(&mut groups, &key, v * term.factor, source_of(e));
+                    }
+                }
+                Measure::Count => {
+                    for e in inputs
+                        .project
+                        .elements
+                        .iter()
+                        .filter(|e| selects(&term.select, e))
+                    {
+                        let key = group_key(rule.group_by, inputs.project, e);
+                        add(&mut groups, &key, term.factor, source_of(e));
+                    }
+                }
+                Measure::Product { quantity, by } => {
+                    for e in inputs
+                        .project
+                        .elements
+                        .iter()
+                        .filter(|e| selects(&term.select, e))
+                    {
+                        let (Some(a), Some(b)) = (quantity_of(e, quantity), quantity_of(e, by))
+                        else {
+                            continue;
+                        };
+                        let key = group_key(rule.group_by, inputs.project, e);
+                        add(&mut groups, &key, a * b * term.factor, source_of(e));
                     }
                 }
                 Measure::NetVolume { area_quantity } => {
@@ -812,6 +856,65 @@ mod tests {
             }
             other => panic!("expected a failed sample, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn count_and_product_measures_run_per_element() {
+        use tpt_c_core::ProjectId;
+        use tpt_c_model::{Element, QuantitySet};
+        use tpt_c_units::Length;
+
+        let bytes = with_patch(|v| {
+            let rules = v["rules"].as_array_mut().expect("rules is an array");
+            rules.push(serde_json::json!({
+                "id": "X-01",
+                "title": "Count walls and length times height",
+                "unit": "m2",
+                "terms": [
+                    {"select": {"categories": ["Wall"]}, "measure": {"kind": "count"}},
+                    {"measure": {"kind": "product", "quantity": "Length", "by": "Height"}}
+                ]
+            }));
+        });
+        let pack = Pack::from_bytes(&bytes).expect("pack with new measures is valid");
+
+        let qs = QuantitySet::new("Qto")
+            .with("Length", Quantity::Length(Length::from_meters(4.0)))
+            .with("Height", Quantity::Length(Length::from_meters(2.5)));
+        let mut project = Project::new(ProjectId::nil(), "Measures");
+        project.add_element(
+            Element::new(ElementId::from_uuid(uuid::Uuid::from_u128(1)), "W", "Wall")
+                .with_quantity_set(qs.clone()),
+        );
+        project.add_element(
+            Element::new(ElementId::from_uuid(uuid::Uuid::from_u128(2)), "S", "Slab")
+                .with_quantity_set(qs),
+        );
+        let inputs = Inputs {
+            project: &project,
+            openings: &[],
+            grids: None,
+        };
+        let out = run(&pack, &inputs).expect("run succeeds");
+        let line = out
+            .lines
+            .iter()
+            .find(|l| l.rule_id == "X-01")
+            .expect("X-01 produces a line");
+        // One wall counted (1), plus 4.0 * 2.5 on both elements (20).
+        assert!((line.quantity - 21.0).abs() < 1e-9, "got {}", line.quantity);
+    }
+
+    #[test]
+    fn product_with_unknown_measure_field_is_refused() {
+        let bytes = with_patch(|v| {
+            let rules = v["rules"].as_array_mut().expect("rules is an array");
+            rules.push(serde_json::json!({
+                "id": "X-02", "title": "Bad", "unit": "m2",
+                "terms": [{"measure": {"kind": "product", "quantity": "Length", "by": "Height", "extra": 1}}]
+            }));
+        });
+        assert!(Pack::from_bytes(&bytes).is_err());
     }
 
     #[test]
