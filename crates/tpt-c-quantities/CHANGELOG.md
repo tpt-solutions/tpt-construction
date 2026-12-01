@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `TakeoffItem::external_id` and `source_id()`: each takeoff item carries its element's external id (for example its IFC GUID).
+- `TakeoffResult::traced_totals(kind)` and `TracedTotal`: net and gross totals per category, with the source ids of every contributing element.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

@@ -123,6 +123,7 @@ impl TakeoffEngine {
             name: element.name.clone(),
             category: element.category.clone(),
             classification: element.classification.clone(),
+            external_id: element.external_id.as_ref().map(|x| x.value().to_string()),
             quantities,
         }
     }
@@ -139,8 +140,20 @@ pub struct TakeoffItem {
     pub category: String,
     /// Classification attached to the element (if any).
     pub classification: Option<Classification>,
+    /// The element's external id (for example its IFC GUID), when it has one.
+    pub external_id: Option<String>,
     /// Extracted net/gross quantities.
     pub quantities: Vec<TakeoffQuantity>,
+}
+
+impl TakeoffItem {
+    /// The id a total should trace back to: the external id when present,
+    /// otherwise the element's internal id.
+    pub fn source_id(&self) -> String {
+        self.external_id
+            .clone()
+            .unwrap_or_else(|| self.element_id.to_string())
+    }
 }
 
 /// The full result of a takeoff pass over a project.
@@ -313,5 +326,90 @@ mod tests {
         );
         let _ = WasteFactor::none();
         let _ = Area::from_square_feet(0.0);
+    }
+}
+
+/// A category total that names the source elements it was built from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TracedTotal {
+    /// The element category the total covers.
+    pub category: String,
+    /// Net total in base units.
+    pub net: f64,
+    /// Gross total in base units (net expanded by waste).
+    pub gross: f64,
+    /// Source ids (external ids where present), in project order, without repeats.
+    pub source_ids: Vec<String>,
+}
+
+impl TakeoffResult {
+    /// Net and gross totals of one kind, grouped by element category, with the
+    /// source ids of every element that contributed. Categories are sorted.
+    pub fn traced_totals(&self, kind: QuantityKind) -> Vec<TracedTotal> {
+        let mut groups: std::collections::BTreeMap<&str, TracedTotal> =
+            std::collections::BTreeMap::new();
+        for item in &self.items {
+            for q in item.quantities.iter().filter(|q| q.net.kind() == kind) {
+                let entry = groups
+                    .entry(item.category.as_str())
+                    .or_insert_with(|| TracedTotal {
+                        category: item.category.clone(),
+                        net: 0.0,
+                        gross: 0.0,
+                        source_ids: Vec::new(),
+                    });
+                entry.net += q.net.base_value();
+                entry.gross += q.gross().base_value();
+                let id = item.source_id();
+                if !entry.source_ids.contains(&id) {
+                    entry.source_ids.push(id);
+                }
+            }
+        }
+        groups.into_values().collect()
+    }
+}
+
+#[cfg(test)]
+mod traced_tests {
+    use super::*;
+    use tpt_c_core::ProjectId;
+    use tpt_c_ids::ExternalId;
+    use tpt_c_ids::IdFactory;
+    use tpt_c_model::{Quantity, QuantitySet};
+    use tpt_c_units::Volume;
+
+    fn wall(name: &str, guid: &str, m3: f64) -> Element {
+        Element::new(IdFactory::element(), name, "Wall")
+            .with_external_id(ExternalId::IfcGuid(guid.to_string()))
+            .with_quantity_set(QuantitySet::new("BaseQuantities").with(
+                "GrossVolume",
+                Quantity::Volume(Volume::from_cubic_meters(m3)),
+            ))
+    }
+
+    #[test]
+    fn traced_totals_name_the_source_guids_per_category() {
+        let mut p = Project::new(ProjectId::nil(), "Traced");
+        p.add_element(wall("W1", "GUID-1", 2.0));
+        p.add_element(wall("W2", "GUID-2", 3.0));
+        p.add_element(
+            Element::new(IdFactory::element(), "Loose", "Slab").with_quantity_set(
+                QuantitySet::new("BaseQuantities").with(
+                    "GrossVolume",
+                    Quantity::Volume(Volume::from_cubic_meters(1.0)),
+                ),
+            ),
+        );
+        let result = TakeoffEngine::new().run(&p);
+        let totals = result.traced_totals(QuantityKind::Volume);
+        assert_eq!(totals.len(), 2);
+        let walls = totals.iter().find(|t| t.category == "Wall").expect("walls");
+        assert!((walls.net - 5.0).abs() < 1e-9);
+        assert_eq!(walls.source_ids, vec!["GUID-1", "GUID-2"]);
+        let slab = totals.iter().find(|t| t.category == "Slab").expect("slabs");
+        assert_eq!(slab.source_ids.len(), 1);
+        assert!(slab.source_ids[0].parse::<tpt_c_core::ElementId>().is_ok());
+        assert!(walls.gross >= walls.net);
     }
 }

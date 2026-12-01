@@ -16,7 +16,7 @@
 mod engine;
 mod rules;
 
-pub use engine::{TakeoffEngine, TakeoffItem, TakeoffResult};
+pub use engine::{TakeoffEngine, TakeoffItem, TakeoffResult, TracedTotal};
 pub use rules::{QuantityRules, DEFAULT_WASTE_FORMWORK, DEFAULT_WASTE_PAINT, DEFAULT_WASTE_REBAR};
 
 use serde::{Deserialize, Serialize};
