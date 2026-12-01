@@ -67,6 +67,8 @@ members = [
     "crates/tpt-c-pointcloud",
     "crates/tpt-c-capture",
     "crates/tpt-c-scan",
+    "crates/tpt-c-subcontractors",
+    "crates/tpt-c-procurement",
     "examples/scan-cut-fill",
  ]
 
@@ -143,6 +145,8 @@ tpt-c-las = { path = "crates/tpt-c-las", version = "0.1.0" }
 tpt-c-pointcloud = { path = "crates/tpt-c-pointcloud", version = "0.1.0" }
 tpt-c-capture = { path = "crates/tpt-c-capture", version = "0.1.0" }
 tpt-c-scan = { path = "crates/tpt-c-scan", version = "0.1.0" }
+tpt-c-subcontractors = { path = "crates/tpt-c-subcontractors", version = "0.1.0" }
+tpt-c-procurement = { path = "crates/tpt-c-procurement", version = "0.1.0" }
 
 # Local sibling repository overrides.
 # Re-enable when ../tpt-math and ../tpt-engineering checkouts exist:

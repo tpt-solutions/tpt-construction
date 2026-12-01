@@ -735,6 +735,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-c-procurement"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "tpt-c-core",
+ "tpt-c-cost",
+ "uuid",
+]
+
+[[package]]
 name = "tpt-c-quantities"
 version = "0.1.0"
 dependencies = [
@@ -803,6 +814,18 @@ dependencies = [
  "thiserror",
  "tpt-c-core",
  "tpt-c-model",
+]
+
+[[package]]
+name = "tpt-c-subcontractors"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "tpt-c-core",
+ "tpt-c-cost",
+ "tpt-c-schedule",
+ "uuid",
 ]
 
 [[package]]

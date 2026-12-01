@@ -1,0 +1,23 @@
+[package]
+name = "tpt-c-procurement"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Purchase orders, vendor approval status, approval thresholds, goods receipting and three-way invoice matching"
+readme = "README.md"
+categories = ["science", "development-tools"]
+keywords = ["procurement", "purchase-order", "vendor", "invoice-matching", "construction"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+tpt-c-core.workspace = true
+tpt-c-cost.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true
+
+[lints]
+workspace = true
