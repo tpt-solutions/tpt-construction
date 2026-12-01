@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// A supported classification taxonomy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ClassificationSystem {
     /// CSI MasterFormat (specifications / cost codes).
@@ -30,6 +31,7 @@ pub enum ClassificationSystem {
 
 /// A single classification code within a system.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Classification {
     /// The taxonomy this code belongs to.
     pub system: ClassificationSystem,
@@ -218,6 +220,7 @@ pub mod nrm2 {
 /// Example: a project may call a category `foundation-slab` and map it to
 /// MasterFormat `03 30 00` (Cast-in-Place Concrete).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ProjectClassificationMap {
     forward: HashMap<String, Classification>,
     reverse: HashMap<(ClassificationSystem, String), String>,

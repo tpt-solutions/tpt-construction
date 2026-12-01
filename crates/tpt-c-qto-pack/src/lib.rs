@@ -92,6 +92,7 @@ fn invalid(field: impl Into<String>, problem: impl Into<String>) -> PackError {
 
 /// The manifest and rules of a pack.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PackManifest {
     /// Must be `tpt-qto-pack`.
@@ -139,6 +140,7 @@ fn default_min_opening() -> f64 {
 
 /// One rule: an id, a unit, how to group the total, and the terms that make it up.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RuleDef {
     /// Identifier, unique within the pack, for example `CO-03`.
@@ -156,6 +158,7 @@ pub struct RuleDef {
 
 /// How a rule's total is grouped.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum GroupBy {
     /// One total, keyed `all`.
@@ -171,6 +174,7 @@ pub enum GroupBy {
 
 /// One term of a rule: which elements, what to measure, and a scale factor.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Term {
     /// Which elements the term applies to.
@@ -189,6 +193,7 @@ fn one() -> f64 {
 
 /// Filters on elements. Every filter that is set must hold. Text comparisons ignore case.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Select {
     /// Category must be one of these (empty means any).
@@ -213,6 +218,7 @@ pub struct Select {
 
 /// What is measured on each selected element.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Measure {
     /// The element's quantity, in canonical units.
@@ -245,6 +251,7 @@ pub enum Measure {
 
 /// A self-test: a small model, its openings, and the totals it must produce.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Sample {
     /// Name for messages.
@@ -267,6 +274,7 @@ fn default_tolerance() -> f64 {
 
 /// An opening in a sample model.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SampleOpening {
     /// The wall the opening is in.
@@ -277,6 +285,7 @@ pub struct SampleOpening {
 
 /// An expected line in a sample.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Expect {
     /// Rule id.
@@ -298,6 +307,7 @@ pub struct Pack {
 
 /// Identifying details of the pack that produced a set of lines.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PackRef {
     /// Pack id.
     pub id: String,

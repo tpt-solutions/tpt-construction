@@ -15,5 +15,9 @@ workspace = true
 
 [dependencies]
 serde.workspace = true
+schemars = { workspace = true, optional = true }
 thiserror.workspace = true
 uuid.workspace = true
+
+[features]
+schema = ["dep:schemars"]

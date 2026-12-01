@@ -25,6 +25,18 @@ macro_rules! define_id {
         #[serde(transparent)]
         pub struct $name(Uuid);
 
+        // Identifiers render as UUID strings in the JSON Schema.
+        #[cfg(feature = "schema")]
+        impl schemars::JsonSchema for $name {
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                stringify!($name).into()
+            }
+
+            fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+                schemars::json_schema!({ "type": "string", "format": "uuid" })
+            }
+        }
+
         impl $name {
             /// Create an identifier from an explicit UUID (e.g. imported).
             pub fn from_uuid(id: Uuid) -> Self {

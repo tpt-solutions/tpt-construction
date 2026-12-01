@@ -23,6 +23,7 @@ const KG_PER_SHORT_TON: f64 = 907.18474;
 
 /// A linear measure, stored in metres.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Length(pub f64);
 
 impl Length {
@@ -62,6 +63,7 @@ impl Length {
 
 /// An area measure, stored in square metres.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Area(pub f64);
 
 impl Area {
@@ -93,6 +95,7 @@ impl Area {
 
 /// A volume measure, stored in cubic metres.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Volume(pub f64);
 
 impl Volume {
@@ -124,6 +127,7 @@ impl Volume {
 
 /// A count measure, stored as a dimensionless quantity ("each").
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Count(pub f64);
 
 impl Count {
@@ -139,6 +143,7 @@ impl Count {
 
 /// A time measure, stored in hours.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Duration(pub f64);
 
 impl Duration {
@@ -170,6 +175,7 @@ impl Duration {
 
 /// A mass measure, stored in kilograms.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Mass(pub f64);
 
 impl Mass {
@@ -225,6 +231,7 @@ measure_binop!(Mass, Sub, sub);
 
 /// A multiplicative waste factor expressed as a ratio (0.10 = 10% added).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WasteFactor(pub f64);
 
 impl WasteFactor {
@@ -271,6 +278,7 @@ impl_wasteable!(Mass);
 /// Soil volume state. Bank = in-situ, Loose = excavated/swelled,
 /// Compacted = re-compacted/shrunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SoilState {
     /// In-situ, undisturbed volume.
     Bank,
@@ -285,6 +293,7 @@ pub enum SoilState {
 /// Conversions follow: `loose = bank * (1 + swell)` and
 /// `compacted = bank * (1 - shrink)`, where swell/shrink are ratios.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SoilVolume {
     /// Volume magnitude in cubic metres.
     pub volume: Volume,
@@ -347,6 +356,7 @@ pub fn rebar_weight(length: Length, size: u8) -> Option<Mass> {
 
 /// Paint coverage: area achievable per unit volume of coating.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PaintCoverage {
     /// Square metres covered per litre of paint.
     pub sqm_per_litre: f64,

@@ -75,6 +75,7 @@ impl IdFactory {
 
 /// An external identifier assigned to an entity by a source system.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum ExternalId {
     /// Industry Foundation Classes globally unique identifier (22-char base64).
@@ -108,6 +109,7 @@ impl ExternalId {
 /// Revit id, for example); each external id maps back to exactly one internal
 /// id.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(bound(deserialize = "I: Deserialize<'de> + Eq + std::hash::Hash + Clone"))]
 pub struct ExternalIdMap<I> {
     internal_to_external: HashMap<I, Vec<ExternalId>>,

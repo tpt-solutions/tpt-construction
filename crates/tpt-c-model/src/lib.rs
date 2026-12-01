@@ -19,6 +19,7 @@ pub mod mock;
 
 /// A typed property value carried in a property set.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum PropertyValue {
     /// Free text.
@@ -31,6 +32,7 @@ pub enum PropertyValue {
 
 /// A named property.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Property {
     /// Property name.
     pub name: String,
@@ -40,6 +42,7 @@ pub struct Property {
 
 /// A set of related properties, e.g. `Pset_WallCommon`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PropertySet {
     /// Property set name.
     pub name: String,
@@ -67,6 +70,7 @@ impl PropertySet {
 
 /// A physical quantity extracted from (or assigned to) an element.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum Quantity {
     /// Linear measure (e.g. length of a beam).
@@ -101,6 +105,7 @@ impl Quantity {
 
 /// A named set of quantities, e.g. `BaseQuantities`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct QuantitySet {
     /// Quantity set name.
     pub name: String,
@@ -110,6 +115,7 @@ pub struct QuantitySet {
 
 /// A quantity with a name.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct NamedQuantity {
     /// Quantity name, e.g. `GrossVolume`.
     pub name: String,
@@ -137,6 +143,7 @@ impl QuantitySet {
 
 /// A single layer of a layered material element (wall, slab, roof).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct MaterialLayer {
     /// Material name / identifier.
     pub material: String,
@@ -146,6 +153,7 @@ pub struct MaterialLayer {
 
 /// A physical, individually identifiable building element.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Element {
     /// Stable element id.
     pub id: ElementId,
@@ -232,6 +240,7 @@ impl Identified for Element {
 
 /// A grouping of elements assembled together (e.g. a curtain wall unit).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Assembly {
     /// Stable assembly id.
     pub id: String,
@@ -243,6 +252,7 @@ pub struct Assembly {
 
 /// A spatial zone (room, space) used for area takeoffs and FM.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Zone {
     /// Stable zone id.
     pub id: String,
@@ -255,6 +265,7 @@ pub struct Zone {
 
 /// A functional or discipline system grouping elements (HVAC, fire, struct).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct System {
     /// Stable system id.
     pub id: String,
@@ -268,6 +279,7 @@ pub struct System {
 
 /// A building storey / level.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Storey {
     /// Stable storey id.
     pub id: String,
@@ -282,6 +294,7 @@ pub struct Storey {
 
 /// A building aggregating storeys.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Building {
     /// Stable building id.
     pub id: String,
@@ -294,6 +307,7 @@ pub struct Building {
 
 /// A site holding buildings and standalone elements.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Site {
     /// Stable site id.
     pub id: String,
@@ -309,6 +323,7 @@ pub struct Site {
 
 /// The root project aggregate: containers plus a flat element registry.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Project {
     /// Project id.
     pub id: ProjectId,

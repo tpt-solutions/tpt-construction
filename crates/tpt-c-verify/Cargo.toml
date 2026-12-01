@@ -12,6 +12,7 @@ keywords = ["compliance", "rules", "bim", "verification", "construction"]
 
 [dependencies]
 serde.workspace = true
+schemars = { workspace = true, optional = true }
 serde_json.workspace = true
 thiserror.workspace = true
 tpt-c-core.workspace = true
@@ -24,3 +25,6 @@ uuid.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+schema = ["dep:schemars"]

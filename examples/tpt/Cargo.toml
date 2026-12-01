@@ -14,16 +14,17 @@ publish = false
 [dependencies]
 serde_json.workspace = true
 serde.workspace = true
+schemars.workspace = true
 tpt-c-core.workspace = true
-tpt-c-model.workspace = true
+tpt-c-model = { workspace = true, features = ["schema"] }
 tpt-c-quantities.workspace = true
 tpt-c-cost.workspace = true
 tpt-c-estimating.workspace = true
 tpt-c-csv.workspace = true
 tpt-c-xlsx.workspace = true
-tpt-c-qto-pack.workspace = true
+tpt-c-qto-pack = { workspace = true, features = ["schema"] }
 tpt-c-earthwork.workspace = true
-tpt-c-verify.workspace = true
+tpt-c-verify = { workspace = true, features = ["schema"] }
 tpt-c-qto-export.workspace = true
 # `serve` subcommand (thin hand-rolled HTTP server), enabled via the feature.
 tpt-c-schedule = { workspace = true, optional = true }

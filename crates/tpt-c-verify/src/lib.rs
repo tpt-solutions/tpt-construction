@@ -42,6 +42,7 @@ pub enum VerifyError {
 
 /// Versioned metadata for a rule set.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RuleSetMeta {
     /// Identifier, for example `nz-building-code-e2`.
@@ -57,6 +58,7 @@ pub struct RuleSetMeta {
 
 /// The result of one rule on one element.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Outcome {
     /// The element meets the rule.
     Pass,
@@ -71,6 +73,7 @@ pub enum Outcome {
 
 /// A declarative check on one element.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Constraint {
     /// The named quantity is at least `min`, in canonical units.
     MinQuantity {
@@ -278,6 +281,7 @@ impl RuleSet {
 
 /// One result: a rule applied to an element.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CheckResult {
     /// The element checked.
     pub element: ElementId,
@@ -289,6 +293,7 @@ pub struct CheckResult {
 
 /// The full result of running a rule set.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ComplianceReport {
     /// Id of the rule set that was run.
     pub rule_set_id: String,

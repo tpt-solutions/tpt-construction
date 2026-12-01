@@ -52,6 +52,7 @@ pub enum DeclarativeError {
 
 /// A self-test: a small model and the number of failing results it must produce.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RuleSample {
     /// Name for messages.
@@ -64,6 +65,7 @@ pub struct RuleSample {
 
 /// A rule set as written in a JSON file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DeclarativeRuleSet {
     /// Set metadata. Its id, version and source end up in every report.
@@ -77,6 +79,7 @@ pub struct DeclarativeRuleSet {
 
 /// One rule as written in a JSON file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DeclaredRule {
     /// Identifier, unique within the set.

@@ -21,6 +21,7 @@ use std::process::ExitCode;
 mod doctor;
 mod packs_cli;
 mod rules_cli;
+mod schema;
 
 #[cfg(feature = "serve")]
 mod serve;
@@ -65,6 +66,7 @@ fn main() -> ExitCode {
         "verify" => verify(rest),
         "rules" => rules_cli::run(rest),
         "pack" => packs_cli::run(rest),
+        "schema" => schema::run(rest),
         "doctor" => doctor::run(rest),
         #[cfg(feature = "serve")]
         "serve" => serve::run_cli(rest),
@@ -93,6 +95,7 @@ COMMANDS:
     pack        Install, update, pin and remove takeoff rule packs
     serve       Run a small JSON-over-HTTP server (build with --features serve)
     doctor      Check this machine for problems that stop tpt from working
+    schema      Print the JSON Schema for a model, pack or rule set file
     help        Show this help, or `tpt help <COMMAND>` for one command
 
 Run `tpt <COMMAND> --help` for the options of a single command.
@@ -211,6 +214,7 @@ fn command_help(command: &str) -> Option<&'static str> {
         "qto" => Some(QTO_HELP),
         "verify" => Some(VERIFY_HELP),
         "pack" => Some(packs_cli::help()),
+        "schema" => Some(schema::help()),
         "doctor" => Some(doctor::help()),
         "serve" => Some(SERVE_HELP),
         _ => None,
