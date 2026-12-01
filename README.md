@@ -93,8 +93,9 @@ cargo run -p tpt -- qto test-data/golden/sample-model.json --format csv
 cargo run -p tpt -- pack check <FILE.json>      # validate and self-test a pack
 ```
 
-`tpt qto` runs the NZ takeoff rules over a model (`--openings FILE`,
-`--format json|csv|po-csv|html`). `tpt pack` installs, updates, pins and removes
+`tpt qto` runs the takeoff rules over a model (`--openings FILE`,
+`--surface FILE --design FILE` for earthworks grids, `--format json|csv|po-csv|html`).
+`tpt verify` checks a model against a JSON rule set and writes a compliance report. `tpt pack` installs, updates, pins and removes
 versioned rule packs; see [cookbook/23-nz-takeoff-rules-and-export.md](cookbook/23-nz-takeoff-rules-and-export.md)
 and [cookbook/25-write-and-install-a-takeoff-pack.md](cookbook/25-write-and-install-a-takeoff-pack.md).
 
