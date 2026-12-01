@@ -13,9 +13,11 @@
 use std::collections::HashMap;
 
 use thiserror::Error;
-use tpt_c_core::ProjectId;
+use tpt_c_core::{ElementId, ProjectId};
 use tpt_c_ids::{ExternalId, IdFactory};
-use tpt_c_model::{Element, Project, PropertySet, PropertyValue, Quantity, QuantitySet};
+use tpt_c_model::{
+    Element, MaterialLayer, Project, PropertySet, PropertyValue, Quantity, QuantitySet,
+};
 use tpt_c_units::{Area, Count, Length, Mass, Volume};
 
 /// Errors raised while parsing or mapping an IFC document.
@@ -549,6 +551,7 @@ pub fn to_model(doc: &StepDoc) -> Result<Project, IfcError> {
         if let Some(storey) = contained_structure_name(doc, entity.id) {
             element = element.in_storey(storey);
         }
+        element.material_layers = material_layers_for(doc, entity.id);
 
         for (ps_name, props) in property_sets_for(doc, entity.id)? {
             let mut ps = PropertySet::new(ps_name);
@@ -574,12 +577,12 @@ pub fn to_model(doc: &StepDoc) -> Result<Project, IfcError> {
 /// For an element, find the name of the spatial structure containing it.
 fn contained_structure_name(doc: &StepDoc, element_id: usize) -> Option<String> {
     for rel in doc.by_type("IFCRELCONTAINEDINSPATIALSTRUCTURE") {
-        if let Some(list) = rel.list_at(2) {
+        if let Some(list) = rel.list_at(4).or_else(|| rel.list_at(2)) {
             let contains = list
                 .iter()
                 .any(|v| matches!(v, StepValue::Ref(r) if *r == element_id));
             if contains {
-                if let Some(struct_id) = rel.ref_at(4) {
+                if let Some(struct_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) {
                     if let Ok(s) = doc.get(struct_id) {
                         if let Some(n) = s.str_at(2).filter(|n| !n.is_empty()) {
                             return Some(n.to_string());
@@ -601,7 +604,8 @@ fn property_sets_for(doc: &StepDoc, element_id: usize) -> Result<PropertyMap, If
     let mut out = Vec::new();
     for rel in doc.by_type("IFCRELDEFINESBYPROPERTIES") {
         let related: Vec<usize> = rel
-            .list_at(2)
+            .list_at(4)
+            .or_else(|| rel.list_at(2))
             .map(|l| {
                 l.iter()
                     .filter_map(|v| match v {
@@ -614,7 +618,9 @@ fn property_sets_for(doc: &StepDoc, element_id: usize) -> Result<PropertyMap, If
         if !related.contains(&element_id) {
             continue;
         }
-        let Some(ps_id) = rel.ref_at(4) else { continue };
+        let Some(ps_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) else {
+            continue;
+        };
         let ps = doc.get(ps_id)?;
         if ps.ty != "IFCPROPERTYSET" {
             continue;
@@ -658,7 +664,8 @@ fn quantity_sets_for(doc: &StepDoc, element_id: usize) -> Result<QuantityMap, If
     let mut out = Vec::new();
     for rel in doc.by_type("IFCRELDEFINESBYPROPERTIES") {
         let related: Vec<usize> = rel
-            .list_at(2)
+            .list_at(4)
+            .or_else(|| rel.list_at(2))
             .map(|l| {
                 l.iter()
                     .filter_map(|v| match v {
@@ -671,7 +678,9 @@ fn quantity_sets_for(doc: &StepDoc, element_id: usize) -> Result<QuantityMap, If
         if !related.contains(&element_id) {
             continue;
         }
-        let Some(qs_id) = rel.ref_at(4) else { continue };
+        let Some(qs_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) else {
+            continue;
+        };
         let qs = doc.get(qs_id)?;
         if qs.ty != "IFCELEMENTQUANTITY" {
             continue;
@@ -701,24 +710,134 @@ fn quantity_sets_for(doc: &StepDoc, element_id: usize) -> Result<QuantityMap, If
 /// Extract a single quantity from an IfcQuantity* entity.
 /// (GlobalId, OwnerHistory, Name, Description, Value)
 fn extract_quantity(q: &StepEntity) -> Option<(String, Quantity)> {
-    let name = q.str_at(2).unwrap_or("").to_string();
+    // IfcPhysicalQuantity: Name is parameter 0. The IfcQuantity* value is parameter 3
+    // in the IFC grammar. Older hand-written fixtures put the value at 4, so that
+    // position is a fallback, and the name falls back to position 2 for the same reason.
+    let name = q
+        .str_at(0)
+        .or_else(|| q.str_at(2))
+        .unwrap_or("")
+        .to_string();
+    let v = q.real_at(3).or_else(|| q.real_at(4));
     let value = match q.ty.as_str() {
-        "IFCQUANTITYLENGTH" => q
-            .real_at(4)
-            .map(|v| Quantity::Length(Length::from_meters(v))),
-        "IFCQUANTITYAREA" => q
-            .real_at(4)
-            .map(|v| Quantity::Area(Area::from_square_meters(v))),
-        "IFCQUANTITYVOLUME" => q
-            .real_at(4)
-            .map(|v| Quantity::Volume(Volume::from_cubic_meters(v))),
-        "IFCQUANTITYCOUNT" => q.real_at(4).map(|v| Quantity::Count(Count::from_each(v))),
-        "IFCQUANTITYWEIGHT" => q
-            .real_at(4)
-            .map(|v| Quantity::Mass(Mass::from_kilograms(v))),
+        "IFCQUANTITYLENGTH" => v.map(|v| Quantity::Length(Length::from_meters(v))),
+        "IFCQUANTITYAREA" => v.map(|v| Quantity::Area(Area::from_square_meters(v))),
+        "IFCQUANTITYVOLUME" => v.map(|v| Quantity::Volume(Volume::from_cubic_meters(v))),
+        "IFCQUANTITYCOUNT" => v.map(|v| Quantity::Count(Count::from_each(v))),
+        "IFCQUANTITYWEIGHT" => v.map(|v| Quantity::Mass(Mass::from_kilograms(v))),
         _ => None,
     }?;
     Some((name, value))
+}
+
+/// An opening in a host element, from `IFCRELVOIDSELEMENT`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IfcOpening {
+    /// Id of the host element. This is the same id [`to_model`] gives the host.
+    pub host: ElementId,
+    /// The opening's own IFC GUID.
+    pub guid: String,
+    /// Area in square metres, from the opening's `Area`, `NetArea` or `GrossArea`
+    /// quantity. `None` if the opening has no area quantity.
+    pub area_m2: Option<f64>,
+}
+
+/// The openings in a document, with their hosts.
+///
+/// # Errors
+///
+/// Returns an error if a relationship points at an entity that does not exist.
+pub fn openings(doc: &StepDoc) -> Result<Vec<IfcOpening>, IfcError> {
+    let mut out = Vec::new();
+    for rel in doc.by_type("IFCRELVOIDSELEMENT") {
+        let (Some(host_ref), Some(opening_ref)) = (rel.ref_at(4), rel.ref_at(5)) else {
+            continue;
+        };
+        let host = doc.get(host_ref)?;
+        let opening = doc.get(opening_ref)?;
+        let (Some(host_guid), Some(opening_guid)) = (
+            host.str_at(0).filter(|g| !g.is_empty()),
+            opening.str_at(0).filter(|g| !g.is_empty()),
+        ) else {
+            continue;
+        };
+        out.push(IfcOpening {
+            host: IdFactory::deterministic_element(host_guid),
+            guid: opening_guid.to_string(),
+            area_m2: opening_area(doc, opening.id)?,
+        });
+    }
+    Ok(out)
+}
+
+fn opening_area(doc: &StepDoc, element_id: usize) -> Result<Option<f64>, IfcError> {
+    for (_, quantities) in quantity_sets_for(doc, element_id)? {
+        for (name, q) in quantities {
+            if matches!(name.as_str(), "Area" | "NetArea" | "GrossArea") {
+                if let Quantity::Area(a) = q {
+                    return Ok(Some(a.square_meters()));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Material layers for an element, from an `IFCRELASSOCIATESMATERIAL` that relates
+/// the element to a layer set (directly, or through a layer-set usage).
+///
+/// A plain `IFCMATERIAL` has no thickness, so it is not turned into a layer. An
+/// element with only a plain material therefore has no layers, and rules that need
+/// a thickness report that element rather than guessing one.
+fn material_layers_for(doc: &StepDoc, element_id: usize) -> Vec<MaterialLayer> {
+    let related_to_element = |rel: &StepEntity| {
+        rel.list_at(4)
+            .is_some_and(|items| items.contains(&StepValue::Ref(element_id)))
+    };
+    for rel in doc.by_type("IFCRELASSOCIATESMATERIAL") {
+        if !related_to_element(rel) {
+            continue;
+        }
+        let Some(material_ref) = rel.ref_at(5) else {
+            continue;
+        };
+        let Ok(material) = doc.get(material_ref) else {
+            continue;
+        };
+        // Usage → set, or the reference is the set itself.
+        let set = if material.ty.eq_ignore_ascii_case("IFCMATERIALLAYERSETUSAGE") {
+            material.ref_at(0).and_then(|r| doc.get(r).ok())
+        } else {
+            Some(material)
+        };
+        let Some(set) = set.filter(|s| s.ty.eq_ignore_ascii_case("IFCMATERIALLAYERSET")) else {
+            continue;
+        };
+        let mut layers = Vec::new();
+        for item in set.list_at(0).unwrap_or(&[]) {
+            let StepValue::Ref(layer_ref) = item else {
+                continue;
+            };
+            let Ok(layer) = doc.get(*layer_ref) else {
+                continue;
+            };
+            let name = layer
+                .ref_at(0)
+                .and_then(|m| doc.get(m).ok())
+                .and_then(|m| m.str_at(0))
+                .unwrap_or("")
+                .to_string();
+            let Some(thickness) = layer.real_at(1) else {
+                continue;
+            };
+            layers.push(MaterialLayer {
+                material: name,
+                thickness: Length::from_meters(thickness),
+            });
+        }
+        return layers;
+    }
+    Vec::new()
 }
 
 #[cfg(test)]

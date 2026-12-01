@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `clash_issue`: opens an `IssueWorkflow` for a mesh clash between two items,
+  with the id `clash:<a>:<b>`, so the clash follows the issue lifecycle.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

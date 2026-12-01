@@ -497,6 +497,13 @@ impl<T: Clone> SpatialIndex<T> {
     }
 }
 
+pub mod bvh;
+pub use bvh::{detect_clashes_bvh, Bvh};
+
+pub mod mesh_clash;
+
+pub use mesh_clash::{detect_mesh_clashes, meshes_clash, triangles_clash, MeshClash};
+
 /// A clash between two overlapping items identified by `I`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Clash<I: Clone + Eq> {

@@ -15,5 +15,8 @@ serde.workspace = true
 tpt-c-core.workspace = true
 tpt-c-units.workspace = true
 
+[dev-dependencies]
+uuid.workspace = true
+
 [lints]
 workspace = true

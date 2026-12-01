@@ -8,8 +8,21 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `openings`: openings from `IFCRELVOIDSELEMENT`, each with its host's `ElementId`
+  (the id `to_model` gives the host), the opening GUID, and its area quantity.
+- Material layers from `IFCRELASSOCIATESMATERIAL` (through a layer-set usage or
+  directly), so walls carry their material and thickness. A plain `IFCMATERIAL`
+  has no thickness and is not turned into a layer.
+- IFC4 openings fixture `test-data/ifc/openings-materials.ifc`, with tests.
 - Malformed-input tests (`tests/malformed_input.rs`): every truncation, single-character
   deletion and stray-character substitution of the sample file must not panic.
+
+### Fixed
+
+- Quantity names and values are read at the IFC positions (name 0, value 3), with
+  the old positions as a fallback. Relationship readers accept the IFC positions
+  (related objects 4, relating object 5) before the legacy ones, so files written
+  to the standard now give containment, property and quantity sets.
 
 ## [0.1.0] - 2026-09-17
 

@@ -6,6 +6,17 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `bvh` module: `Bvh`, a median-split bounding-volume hierarchy with queries, and
+  `detect_clashes_bvh`, a box-clash broad phase (about 50 ms for 100,000 boxes in
+  release mode).
+- `mesh_clash` module: mesh-level clash detection. `triangles_clash` (separating
+  axes, including in-plane axes for coplanar triangles), `meshes_clash`, and
+  `detect_mesh_clashes`, which uses the bounding-box test as a broad phase. It
+  tests triangle surfaces, so a box fully enclosed by another solid is not
+  reported.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

@@ -620,6 +620,7 @@ dependencies = [
  "serde",
  "tpt-c-core",
  "tpt-c-units",
+ "uuid",
 ]
 
 [[package]]
