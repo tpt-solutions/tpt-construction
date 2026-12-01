@@ -5,6 +5,14 @@ All notable changes to this example are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `tpt pack` (install, update, list, pin, unpin, remove, check) for takeoff packs.
+- `tpt qto --pack <ID|FILE>` runs an installed pack; the default is the bundled generic pack. JSON output records the pack id, version and hash.
+
+- `tpt qto <MODEL.json> [--openings FILE] [--format json|csv|po-csv|html] [--output FILE]`
+  runs the model-level NZ takeoff rules and writes the lines.
+
 ### Changed
 
 - `tpt --help`, `tpt help <command>` and `tpt <command> --help` document every command,

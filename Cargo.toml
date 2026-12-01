@@ -73,6 +73,7 @@ members = [
     "crates/tpt-c-qto-rules-nz",
     "crates/tpt-c-qto-export",
     "crates/tpt-c-verify",
+    "crates/tpt-c-qto-pack",
     "examples/scan-cut-fill",
  ]
 
@@ -102,6 +103,7 @@ expect_used = "warn"
 # ---------------------------------------------------------------------------
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 thiserror = "2"
 uuid = { version = "1", features = ["v7", "v5", "std", "serde", "js"] }
 # External XML dependency used by format crates (cached offline).
@@ -155,6 +157,7 @@ tpt-c-qto-query = { path = "crates/tpt-c-qto-query", version = "0.1.0" }
 tpt-c-qto-rules-nz = { path = "crates/tpt-c-qto-rules-nz", version = "0.1.0" }
 tpt-c-qto-export = { path = "crates/tpt-c-qto-export", version = "0.1.0" }
 tpt-c-verify = { path = "crates/tpt-c-verify", version = "0.1.0" }
+tpt-c-qto-pack = { path = "crates/tpt-c-qto-pack", version = "0.1.0" }
 
 # Local sibling repository overrides.
 # Re-enable when ../tpt-math and ../tpt-engineering checkouts exist:

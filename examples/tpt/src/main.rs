@@ -18,6 +18,8 @@
 
 use std::process::ExitCode;
 
+mod packs_cli;
+
 #[cfg(feature = "serve")]
 mod serve;
 
@@ -57,6 +59,8 @@ fn main() -> ExitCode {
             None => usage_error(),
         },
         "estimate" => estimate(rest),
+        "qto" => qto(rest),
+        "pack" => packs_cli::run(rest),
         #[cfg(feature = "serve")]
         "serve" => serve::run_cli(rest),
         #[cfg(not(feature = "serve"))]
@@ -78,6 +82,8 @@ USAGE:
 
 COMMANDS:
     estimate    Price a model against a cost database and write an .xlsx estimate
+    qto         Run a takeoff rule pack over a model and write rule lines (JSON, CSV, HTML)
+    pack        Install, update, pin and remove takeoff rule packs
     serve       Run a small JSON-over-HTTP server (build with --features serve)
     help        Show this help, or `tpt help <COMMAND>` for one command
 
@@ -88,6 +94,30 @@ INPUT FORMATS:
                 this form with the `ifc-import` example.
     Cost DB     CSV with the header: code,title,kind,unit,rate,currency
                 (kind: material | labor | equipment | subcontractor)
+";
+
+const QTO_HELP: &str = "tpt qto — run the NZ takeoff rules over a model
+
+USAGE:
+    tpt qto <MODEL.json> [--openings <OPENINGS.json>] [--format <FMT>] [--output <FILE>]
+
+ARGUMENTS:
+    <MODEL.json>            Neutral project model to take off
+
+OPTIONS:
+    -O, --openings <FILE>   JSON array of openings: [{\"host\": \"<wall id>\", \"area\": 2.0}]
+                            Openings above 1.0 m² are deducted from their host walls.
+    -p, --pack <ID|FILE>    Installed pack id, or a pack file (default: tpt/generic-takeoff)
+        --packs-dir <DIR>   Pack store directory (see `tpt pack --help`)
+    -f, --format <FMT>      json (default), csv, po-csv, or html
+    -o, --output <FILE>     Write to FILE instead of standard output
+
+Model-level rules only (EW-01 and EW-02 need elevation grids, so they are not run
+here). The standard reference on every line is not yet confirmed.
+
+EXAMPLES:
+    tpt qto model.json
+    tpt qto model.json --openings openings.json --format csv --output takeoff.csv
 ";
 
 const ESTIMATE_HELP: &str = "tpt estimate — price a model against a cost database
@@ -134,6 +164,8 @@ localhost only. The server speaks plain HTTP/1.1 with no TLS.
 fn command_help(command: &str) -> Option<&'static str> {
     match command {
         "estimate" => Some(ESTIMATE_HELP),
+        "qto" => Some(QTO_HELP),
+        "pack" => Some(packs_cli::help()),
         "serve" => Some(SERVE_HELP),
         _ => None,
     }
@@ -141,7 +173,9 @@ fn command_help(command: &str) -> Option<&'static str> {
 
 /// Short error summary, printed to stderr when the invocation is unusable.
 fn usage_error() -> ExitCode {
-    eprintln!("usage: tpt <estimate|serve|help> [OPTIONS]   (run `tpt --help` for details)");
+    eprintln!(
+        "usage: tpt <estimate|qto|pack|serve|help> [OPTIONS]   (run `tpt --help` for details)"
+    );
     ExitCode::FAILURE
 }
 
@@ -236,6 +270,149 @@ fn estimate(args: &[String]) -> ExitCode {
             estimate.currency
         ),
         Err(e) => eprintln!("estimate totals unavailable: {e}"),
+    }
+    ExitCode::SUCCESS
+}
+
+/// One opening as written in the openings file.
+#[derive(serde::Deserialize)]
+struct OpeningJson {
+    host: tpt_c_core::ElementId,
+    area: f64,
+}
+
+fn qto(args: &[String]) -> ExitCode {
+    let mut model_path: Option<String> = None;
+    let mut openings_path: Option<String> = None;
+    let mut pack_arg: Option<String> = None;
+    let mut packs_dir_arg: Option<String> = None;
+    let mut format = "json".to_string();
+    let mut output: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--openings" | "-O" => {
+                i += 1;
+                openings_path = args.get(i).cloned();
+            }
+            "--format" | "-f" => {
+                i += 1;
+                format = args.get(i).cloned().unwrap_or_default();
+            }
+            "--pack" | "-p" => {
+                i += 1;
+                pack_arg = args.get(i).cloned();
+            }
+            "--packs-dir" => {
+                i += 1;
+                packs_dir_arg = args.get(i).cloned();
+            }
+            "--output" | "-o" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            other if !other.starts_with('-') && model_path.is_none() => {
+                model_path = Some(other.to_string());
+            }
+            other => {
+                eprintln!("unexpected argument: {other}");
+                return usage_error();
+            }
+        }
+        i += 1;
+    }
+
+    let Some(model_path) = model_path else {
+        eprintln!("missing <MODEL.json>");
+        return usage_error();
+    };
+    let project: Project = match read_json(&model_path) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let openings: Vec<tpt_c_qto_pack::SampleOpening> = match openings_path {
+        None => Vec::new(),
+        Some(path) => match std::fs::read_to_string(&path)
+            .map_err(|e| format!("read {path}: {e}"))
+            .and_then(|s| {
+                serde_json::from_str::<Vec<OpeningJson>>(&s)
+                    .map_err(|e| format!("parse {path}: {e}"))
+            }) {
+            Ok(list) => list
+                .into_iter()
+                .map(|o| tpt_c_qto_pack::SampleOpening {
+                    host: o.host,
+                    area: o.area,
+                })
+                .collect(),
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        },
+    };
+
+    let store =
+        tpt_c_qto_pack::store::PackStore::open(packs_cli::packs_dir(packs_dir_arg.as_deref()));
+    let pack_name = pack_arg.unwrap_or_else(|| tpt_c_qto_pack::GENERIC_PACK_ID.to_string());
+    let pack = match packs_cli::select_pack(&pack_name, &store) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let inputs = tpt_c_qto_pack::Inputs {
+        project: &project,
+        openings: &openings,
+        grids: None,
+    };
+    let run = match tpt_c_qto_pack::run(&pack, &inputs) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("takeoff failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for rule in &run.skipped {
+        eprintln!("skipped {rule}: needs elevation grids (not available to `tpt qto`)");
+    }
+    let lines = run.lines;
+    let rendered = match format.as_str() {
+        "json" => tpt_c_qto_export::to_json_with_provenance(
+            &lines,
+            &run.pack.id,
+            &run.pack.version,
+            &run.pack.sha256,
+        ),
+        "csv" => tpt_c_qto_export::to_csv(&lines),
+        "po-csv" => tpt_c_qto_export::po_csv(&lines),
+        "html" => tpt_c_qto_export::to_html(&project.name, &lines),
+        other => {
+            eprintln!("unknown format `{other}`; use json, csv, po-csv or html");
+            return usage_error();
+        }
+    };
+    let text = match rendered {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("export failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match output {
+        Some(path) => {
+            if let Err(e) = std::fs::write(&path, text) {
+                eprintln!("failed to write {path}: {e}");
+                return ExitCode::FAILURE;
+            }
+            println!("{} rule lines written to {path}", lines.len());
+        }
+        None => print!("{text}"),
     }
     ExitCode::SUCCESS
 }

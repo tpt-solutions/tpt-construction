@@ -8,6 +8,9 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `las_summary_json`, `pointcloud_downsample` and `capture_qa_json` (point-cloud
+  and capture helpers, with `js` bindings), and `qto_lines_json` (model-level
+  takeoff rules as a validated JSON envelope).
 - `parse_model_json`, `takeoff_summary` and `gltf_json`: pure-Rust helpers over
   the neutral model's JSON form.
 - `takeoff_json` and `export_gltf_json` `#[wasm_bindgen]` exports (behind `js`).

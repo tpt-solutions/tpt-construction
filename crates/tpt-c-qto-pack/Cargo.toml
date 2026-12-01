@@ -1,0 +1,29 @@
+[package]
+name = "tpt-c-qto-pack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Installable, versioned takeoff rule packs as data: validation, self-tests, a plugin-style store with install, update, pin and remove, and a bundled generic pack"
+readme = "README.md"
+categories = ["science", "development-tools"]
+keywords = ["quantity-takeoff", "plugins", "rules", "versioning", "construction"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tpt-c-core.workspace = true
+tpt-c-earthwork.workspace = true
+tpt-c-model.workspace = true
+tpt-c-qto-rules-nz.workspace = true
+
+[dev-dependencies]
+tpt-c-ifc.workspace = true
+tpt-c-units.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
