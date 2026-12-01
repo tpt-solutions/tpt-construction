@@ -73,7 +73,7 @@ permit.satisfy();
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

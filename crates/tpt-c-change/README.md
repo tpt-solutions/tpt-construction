@@ -63,7 +63,7 @@ assert_eq!(diff.quantities.deltas[0].delta(), 50.0);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

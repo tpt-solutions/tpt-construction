@@ -296,7 +296,7 @@ The crate set targets at least 80% of common construction software needs
 
 ## Development
 
-Toolchain: stable Rust; the minimum supported Rust version is **1.82**, declared
+Toolchain: stable Rust; the minimum supported Rust version is **1.86**, declared
 as `msrv` in [clippy.toml](clippy.toml).
 
 ```bash

@@ -7,7 +7,7 @@ field, and web use cases.
 
 ## 1. Prerequisites
 
-- A stable Rust toolchain (1.82 or newer): [rustup](https://rustup.rs)
+- A stable Rust toolchain (1.86 or newer): [rustup](https://rustup.rs)
 - That's it — no system libraries; every dependency is pure Rust.
 
 Check out and build:

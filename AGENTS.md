@@ -1,7 +1,7 @@
 # AGENTS.md — tpt-construction
 
 ## Toolchain
-- Stable Rust, edition 2021, MSRV 1.82 (`clippy.toml`).
+- Stable Rust, edition 2021, MSRV 1.86 (`clippy.toml`).
 - CI sets `RUSTFLAGS="-D warnings"`; use the same locally.
 
 ## Commands (exact)

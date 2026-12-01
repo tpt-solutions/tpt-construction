@@ -59,7 +59,7 @@ assert_eq!(back.get("03 30 00").unwrap().rate.amount(), 120.0);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

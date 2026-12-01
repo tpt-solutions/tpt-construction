@@ -64,7 +64,7 @@ assert!((se.rate_at(50.0) - 0.02).abs() < 1e-9);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

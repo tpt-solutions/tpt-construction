@@ -77,7 +77,7 @@ triangles, so use it on pairs the bounding-box broad phase has already selected.
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

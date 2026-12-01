@@ -40,7 +40,7 @@ println!("{:.1}% within {} m", report.overall.within_fraction() * 100.0, 0.02);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

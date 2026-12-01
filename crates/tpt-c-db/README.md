@@ -72,7 +72,7 @@ assert_eq!(migrator.run_pending()?, vec![1]); // a second run returns []
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

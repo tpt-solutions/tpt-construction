@@ -73,7 +73,7 @@ assert_eq!(t.attendee_count(), 2);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

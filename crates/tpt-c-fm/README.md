@@ -50,7 +50,7 @@ let comp = CobieComponent::new("VAV-1", "Variable air volume box", "Room 101", "
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

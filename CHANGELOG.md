@@ -7,6 +7,13 @@ changes are documented in each crate's own `CHANGELOG.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Minimum supported Rust version raised from 1.82 to 1.86. The workspace did not
+  build on 1.82 or 1.85: `quick-xml` 0.42 needs rustc 1.86, and `uuid` 1.26 pulls
+  in `getrandom` 0.4 (edition 2024). No dependency was downgraded or replaced. A
+  CI job checks the workspace on 1.86.
+
 ### Added
 
 - Takeoff packs: `tpt-c-qto-pack` loads versioned rule packs written as JSON data,

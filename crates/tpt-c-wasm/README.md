@@ -67,7 +67,7 @@ cargo build -p tpt-c-wasm --target wasm32-unknown-unknown
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

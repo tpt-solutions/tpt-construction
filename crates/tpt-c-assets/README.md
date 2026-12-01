@@ -53,7 +53,7 @@ assert_eq!(retired.replaced_by, Some(new_id));
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

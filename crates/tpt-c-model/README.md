@@ -69,7 +69,7 @@ assert_eq!(p.elements_of_category("Wall").count(), 1);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

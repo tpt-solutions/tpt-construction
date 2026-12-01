@@ -1,4 +1,4 @@
-msrv = "1.82"
+msrv = "1.86"
 too-many-arguments-threshold = 12
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

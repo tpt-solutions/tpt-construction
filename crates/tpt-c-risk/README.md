@@ -65,7 +65,7 @@ println!("contingency @90%: {}", sim.cost_contingency(sim.cost.mean, 0.9));
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

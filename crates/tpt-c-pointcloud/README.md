@@ -60,7 +60,7 @@ let plane = ops::ransac_plane(&thin, 500, 0.02, 42)?;
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

@@ -39,7 +39,7 @@ cargo test -p tpt-c-qto-query --release -- --ignored --nocapture
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

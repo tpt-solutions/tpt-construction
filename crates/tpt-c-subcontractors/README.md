@@ -49,7 +49,7 @@ assert_eq!(r.payable, Money::new(9_000.0, "NZD"));
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

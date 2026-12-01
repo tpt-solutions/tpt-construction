@@ -6,7 +6,7 @@ workspace green.
 
 ## Development commands
 
-Stable Rust, edition 2021, MSRV **1.82** (see `clippy.toml`). CI sets
+Stable Rust, edition 2021, MSRV **1.86** (see `clippy.toml`). CI sets
 `RUSTFLAGS="-D warnings"`; do the same locally:
 
 ```bash

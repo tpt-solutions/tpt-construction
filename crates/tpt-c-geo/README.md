@@ -57,7 +57,7 @@ assert!((back.longitude - geo.longitude).abs() < 1e-6);
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 

@@ -169,7 +169,7 @@ takeoff conventions as data. Its output matches the built-in rules in
 
 ## Minimum supported Rust version
 
-Stable Rust 1.82+ (workspace MSRV).
+Stable Rust 1.86+ (workspace MSRV).
 
 ## License
 
