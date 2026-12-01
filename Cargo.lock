@@ -980,6 +980,7 @@ name = "tpt-c-verify"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "thiserror",
  "tpt-c-core",
  "tpt-c-events",

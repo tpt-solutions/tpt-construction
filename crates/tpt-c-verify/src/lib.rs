@@ -9,7 +9,8 @@
 //! [`verify`] runs a rule set over a project and returns a [`ComplianceReport`] with
 //! every result and a summary.
 //!
-//! The crate ships declarative [`Constraint`]s (minimum or maximum quantity, required
+//! Rule sets can also be written as JSON data, see [`declarative`]. The crate ships
+//! declarative [`Constraint`]s (minimum or maximum quantity, required
 //! property, required material) and takes closures for anything else. **It ships no
 //! regulatory rule content.** A rule set for a code such as NZBC clause E2 or F6 has to
 //! be written from the clause text and reviewed by someone qualified to do so.
@@ -19,6 +20,8 @@
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+pub mod declarative;
 
 use tpt_c_core::ElementId;
 use tpt_c_model::{Element, Project, PropertyValue};
@@ -39,6 +42,7 @@ pub enum VerifyError {
 
 /// Versioned metadata for a rule set.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RuleSetMeta {
     /// Identifier, for example `nz-building-code-e2`.
     pub id: String,

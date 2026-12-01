@@ -12,6 +12,7 @@ keywords = ["compliance", "rules", "bim", "verification", "construction"]
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tpt-c-core.workspace = true
 tpt-c-events.workspace = true

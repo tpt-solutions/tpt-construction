@@ -20,6 +20,14 @@ Part of the [tpt-construction](../../README.md) workspace.
 - `compliance_event` turns a report into a `tpt_c_events::DomainEvent::ComplianceChecked`,
   so the audit trail records which rule-set version produced the outcome.
 
+## Rule sets as data
+
+`declarative::DeclarativeRuleSet` reads a rule set from JSON: metadata plus rules,
+each with one `Constraint`. Unknown fields are refused. The command line
+(`tpt verify`) and the wasm binding (`verify_json`) use this format, so a rule set
+can be checked and versioned like any other input. Closures remain available in
+Rust for checks the constraints cannot express.
+
 ## What it does not contain
 
 **No regulatory rule content.** The NZBC clause E2 (external moisture) and F6

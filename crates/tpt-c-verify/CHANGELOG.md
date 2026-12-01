@@ -8,6 +8,9 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `declarative` module: rule sets as JSON data (`DeclarativeRuleSet`, `DeclaredRule`), built into a runnable `RuleSet`. Unknown fields are refused. Usable from the command line and wasm.
+- `RuleSetMeta` now refuses unknown fields.
+- `DeclarativeRuleSet::samples` and `check_samples`: self-tests (a model and its expected failure count) that a rule set must pass before it is installed.
 - `RuleSet`, `RuleSetMeta`, `Rule` (declarative `Constraint`s and custom closures),
   `Outcome`, `CheckResult` and `ComplianceReport`.
 - `verify`, which runs a rule set over a project and records the rule-set id and
