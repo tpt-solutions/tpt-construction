@@ -1,0 +1,23 @@
+[package]
+name = "tpt-c-qto-query"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "In-house columnar tables for quantity takeoff queries: SUM, COUNT, GROUP BY, hash joins, and lazily materialised columns"
+readme = "README.md"
+categories = ["science", "database-implementations"]
+keywords = ["quantity-takeoff", "query", "columnar", "join", "construction"]
+
+[dependencies]
+thiserror.workspace = true
+tpt-c-model.workspace = true
+tpt-c-units.workspace = true
+
+[dev-dependencies]
+tpt-c-core.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

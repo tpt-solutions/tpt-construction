@@ -746,6 +746,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-c-qto-export"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tpt-c-qto-rules-nz",
+]
+
+[[package]]
+name = "tpt-c-qto-query"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-c-core",
+ "tpt-c-model",
+ "tpt-c-units",
+ "uuid",
+]
+
+[[package]]
+name = "tpt-c-qto-rules-nz"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "tpt-c-core",
+ "tpt-c-earthwork",
+ "tpt-c-ids",
+ "tpt-c-ifc",
+ "tpt-c-model",
+ "tpt-c-qto-export",
+ "tpt-c-qto-query",
+ "tpt-c-units",
+ "uuid",
+]
+
+[[package]]
 name = "tpt-c-quantities"
 version = "0.1.0"
 dependencies = [
@@ -854,6 +892,19 @@ name = "tpt-c-units"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "tpt-c-verify"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "tpt-c-core",
+ "tpt-c-events",
+ "tpt-c-model",
+ "tpt-c-units",
+ "uuid",
 ]
 
 [[package]]

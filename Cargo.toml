@@ -69,6 +69,10 @@ members = [
     "crates/tpt-c-scan",
     "crates/tpt-c-subcontractors",
     "crates/tpt-c-procurement",
+    "crates/tpt-c-qto-query",
+    "crates/tpt-c-qto-rules-nz",
+    "crates/tpt-c-qto-export",
+    "crates/tpt-c-verify",
     "examples/scan-cut-fill",
  ]
 
@@ -147,6 +151,10 @@ tpt-c-capture = { path = "crates/tpt-c-capture", version = "0.1.0" }
 tpt-c-scan = { path = "crates/tpt-c-scan", version = "0.1.0" }
 tpt-c-subcontractors = { path = "crates/tpt-c-subcontractors", version = "0.1.0" }
 tpt-c-procurement = { path = "crates/tpt-c-procurement", version = "0.1.0" }
+tpt-c-qto-query = { path = "crates/tpt-c-qto-query", version = "0.1.0" }
+tpt-c-qto-rules-nz = { path = "crates/tpt-c-qto-rules-nz", version = "0.1.0" }
+tpt-c-qto-export = { path = "crates/tpt-c-qto-export", version = "0.1.0" }
+tpt-c-verify = { path = "crates/tpt-c-verify", version = "0.1.0" }
 
 # Local sibling repository overrides.
 # Re-enable when ../tpt-math and ../tpt-engineering checkouts exist:
