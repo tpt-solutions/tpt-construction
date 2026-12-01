@@ -142,6 +142,18 @@ define_id!(
     /// Identifies a transmittal document package.
     TransmittalId
 );
+define_id!(
+    /// Identifies a subcontractor (a company engaged under a subcontract).
+    SubcontractorId
+);
+define_id!(
+    /// Identifies a vendor or supplier.
+    VendorId
+);
+define_id!(
+    /// Identifies a purchase order.
+    PurchaseOrderId
+);
 
 /// Errors shared across the construction domain crates.
 #[derive(Debug, Error, PartialEq, Eq)]

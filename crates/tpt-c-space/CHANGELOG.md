@@ -8,6 +8,9 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `Space::validate`, `Lease::validate`, `SpaceInventory::try_add_space` and
+  `try_add_lease`, which refuse NaN, infinite or negative areas and duplicate ids
+  (`SpaceError`). `add_space` and `add_lease` are unchanged.
 - Unit tests for area roll-ups, default and project-scoped inventories,
   insertion order, serde round-trips and rejected invalid input (13 tests).
 

@@ -155,6 +155,92 @@ impl SpaceInventory {
     }
 }
 
+/// Errors from validated space and lease operations.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum SpaceError {
+    /// An area is NaN, infinite or negative.
+    #[error("{what} must be finite and non-negative, found {value}")]
+    InvalidArea {
+        /// Which field held the value.
+        what: &'static str,
+        /// The rejected value.
+        value: f64,
+    },
+    /// A space id is already in the inventory.
+    #[error("space id `{0}` is already in the inventory")]
+    DuplicateSpace(String),
+    /// A lease id is already in the inventory.
+    #[error("lease id `{0}` is already in the inventory")]
+    DuplicateLease(String),
+}
+
+fn check_area(what: &'static str, value: f64) -> Result<(), SpaceError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(())
+    } else {
+        Err(SpaceError::InvalidArea { what, value })
+    }
+}
+
+impl Space {
+    /// Check that the areas are finite and non-negative. `Space::new` does not check,
+    /// because it cannot fail; `SpaceInventory::try_add_space` does.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpaceError::InvalidArea`] for a NaN, infinite or negative area.
+    pub fn validate(&self) -> Result<(), SpaceError> {
+        check_area("net_area", self.net_area)?;
+        if let Some(gross) = self.gross_area {
+            check_area("gross_area", gross)?;
+        }
+        Ok(())
+    }
+}
+
+impl Lease {
+    /// Check that the leased area is finite and non-negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpaceError::InvalidArea`] for a NaN, infinite or negative area.
+    pub fn validate(&self) -> Result<(), SpaceError> {
+        check_area("area", self.area)
+    }
+}
+
+impl SpaceInventory {
+    /// Add a space after validating its areas and checking its id is new.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpaceError::InvalidArea`] or [`SpaceError::DuplicateSpace`]. The
+    /// inventory is unchanged on error.
+    pub fn try_add_space(&mut self, space: Space) -> Result<(), SpaceError> {
+        space.validate()?;
+        if self.spaces.iter().any(|s| s.id == space.id) {
+            return Err(SpaceError::DuplicateSpace(space.id));
+        }
+        self.spaces.push(space);
+        Ok(())
+    }
+
+    /// Add a lease after validating its area and checking its id is new.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpaceError::InvalidArea`] or [`SpaceError::DuplicateLease`]. The
+    /// inventory is unchanged on error.
+    pub fn try_add_lease(&mut self, lease: Lease) -> Result<(), SpaceError> {
+        lease.validate()?;
+        if self.leases.iter().any(|l| l.id == lease.id) {
+            return Err(SpaceError::DuplicateLease(lease.id));
+        }
+        self.leases.push(lease);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,5 +416,55 @@ mod tests {
         assert_eq!(back.spaces, inv.spaces);
         assert_eq!(back.leases, inv.leases);
         assert_eq!(back.total_net_area(), inv.total_net_area());
+    }
+
+    #[test]
+    fn validated_inserts_refuse_nan_negative_and_duplicate_records() {
+        let mut inv = SpaceInventory::new(tpt_c_core::ProjectId::nil());
+        assert!(matches!(
+            inv.try_add_space(Space::new("S1", "Hall", "office", f64::NAN)),
+            Err(SpaceError::InvalidArea {
+                what: "net_area",
+                ..
+            })
+        ));
+        assert!(matches!(
+            inv.try_add_space(Space::new("S1", "Hall", "office", -3.0)),
+            Err(SpaceError::InvalidArea { .. })
+        ));
+        assert!(matches!(
+            inv.try_add_space(
+                Space::new("S1", "Hall", "office", 10.0).with_gross_area(f64::INFINITY)
+            ),
+            Err(SpaceError::InvalidArea {
+                what: "gross_area",
+                ..
+            })
+        ));
+        assert!(inv.spaces.is_empty(), "a rejected space must not be stored");
+
+        inv.try_add_space(Space::new("S1", "Hall", "office", 10.0))
+            .unwrap();
+        assert_eq!(
+            inv.try_add_space(Space::new("S1", "Other", "office", 5.0)),
+            Err(SpaceError::DuplicateSpace("S1".into()))
+        );
+        assert_eq!(inv.spaces.len(), 1);
+
+        assert!(matches!(
+            inv.try_add_lease(Lease::new(
+                "L1",
+                "Tenant",
+                "2026-01-01",
+                "2027-01-01",
+                f64::NAN
+            )),
+            Err(SpaceError::InvalidArea { what: "area", .. })
+        ));
+        inv.try_add_lease(Lease::new("L1", "Tenant", "2026-01-01", "2027-01-01", 40.0))
+            .unwrap();
+        assert!(inv
+            .try_add_lease(Lease::new("L1", "Other", "2026-01-01", "2027-01-01", 5.0))
+            .is_err());
     }
 }

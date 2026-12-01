@@ -537,6 +537,7 @@ name = "tpt-c-earthwork"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "thiserror",
  "tpt-c-units",
 ]
 
@@ -680,10 +681,12 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
  "tpt-c-classification",
  "tpt-c-core",
  "tpt-c-ids",
  "tpt-c-units",
+ "uuid",
 ]
 
 [[package]]
@@ -763,6 +766,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
  "tpt-c-core",
  "tpt-c-model",
 ]

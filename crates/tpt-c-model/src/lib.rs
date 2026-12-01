@@ -364,6 +364,63 @@ impl Project {
     }
 }
 
+/// Errors from validated model operations.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum ModelError {
+    /// An element with this id is already in the registry.
+    #[error("element {0} is already in the registry")]
+    DuplicateElement(ElementId),
+    /// A quantity is NaN, infinite or negative in its canonical unit.
+    #[error("quantity `{name}` on element {element} is not finite and non-negative")]
+    InvalidQuantity {
+        /// The element that carries the quantity.
+        element: ElementId,
+        /// The quantity's name.
+        name: String,
+    },
+}
+
+impl Element {
+    /// Check that every quantity is finite and non-negative in its canonical unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError::InvalidQuantity`] for the first quantity that fails.
+    pub fn validate(&self) -> Result<(), ModelError> {
+        for set in &self.quantity_sets {
+            for q in &set.quantities {
+                let v = q.quantity.base_value();
+                if !(v.is_finite() && v >= 0.0) {
+                    return Err(ModelError::InvalidQuantity {
+                        element: self.id,
+                        name: q.name.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Project {
+    /// Add an element after validating its quantities and checking its id is new.
+    /// [`Project::add_element`] does neither check, and is kept for callers that
+    /// have already validated their input.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError::InvalidQuantity`] or [`ModelError::DuplicateElement`].
+    /// The registry is unchanged on error.
+    pub fn try_add_element(&mut self, element: Element) -> Result<(), ModelError> {
+        element.validate()?;
+        if self.elements.iter().any(|e| e.id == element.id) {
+            return Err(ModelError::DuplicateElement(element.id));
+        }
+        self.elements.push(element);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -677,5 +734,43 @@ mod tests {
             "default_system": "dewey",
         });
         assert!(serde_json::from_value::<Project>(json).is_err());
+    }
+
+    #[test]
+    fn try_add_element_refuses_duplicates_and_invalid_quantities() {
+        use tpt_c_core::ProjectId;
+        let mut p = Project::new(ProjectId::nil(), "Site");
+        let id = ElementId::from_uuid(uuid::Uuid::from_u128(11));
+        let mut bad = Element {
+            id,
+            name: "Slab".into(),
+            category: "Slab".into(),
+            storey_id: None,
+            material_layers: Vec::new(),
+            property_sets: Vec::new(),
+            quantity_sets: vec![QuantitySet {
+                name: "Qto_SlabBaseQuantities".into(),
+                quantities: vec![NamedQuantity {
+                    name: "NetArea".into(),
+                    quantity: Quantity::Area(Area::from_square_meters(f64::NAN)),
+                }],
+            }],
+            classification: None,
+            external_id: None,
+        };
+        assert!(matches!(
+            p.try_add_element(bad.clone()),
+            Err(ModelError::InvalidQuantity { .. })
+        ));
+        assert!(p.elements.is_empty());
+
+        bad.quantity_sets[0].quantities[0].quantity =
+            Quantity::Area(Area::from_square_meters(12.0));
+        p.try_add_element(bad.clone()).unwrap();
+        assert_eq!(
+            p.try_add_element(bad),
+            Err(ModelError::DuplicateElement(id))
+        );
+        assert_eq!(p.elements.len(), 1);
     }
 }

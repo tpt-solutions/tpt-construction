@@ -14,6 +14,7 @@ keywords = ["construction", "bim", "ifc", "model", "schema"]
 workspace = true
 
 [dependencies]
+thiserror.workspace = true
 serde.workspace = true
 tpt-c-classification.workspace = true
 tpt-c-core.workspace = true
@@ -21,4 +22,5 @@ tpt-c-ids.workspace = true
 tpt-c-units.workspace = true
 
 [dev-dependencies]
+uuid.workspace = true
 serde_json.workspace = true

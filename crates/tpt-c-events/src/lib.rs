@@ -89,6 +89,37 @@ pub enum DomainEvent {
         /// Certified amount submitted.
         amount: f64,
     },
+    /// Capture quality control was run on a set of frames.
+    CaptureQaCompleted {
+        /// Identifier of the capture set.
+        capture_id: String,
+        /// Whether the capture passed (no error-level findings).
+        passed: bool,
+        /// Number of error-level findings.
+        error_count: u64,
+        /// Number of warning-level findings.
+        warning_count: u64,
+    },
+    /// A rule set was run over a project and a compliance report produced.
+    ComplianceChecked {
+        /// Identifier of the rule set that was run.
+        rule_set_id: String,
+        /// Version of the rule set that was run. The audit link to the rules.
+        rule_set_version: String,
+        /// Count of passing results.
+        passed: u64,
+        /// Count of failing results.
+        failed: u64,
+    },
+    /// A scan was compared against its model and a deviation report produced.
+    DeviationAnalysed {
+        /// Identifier of the scanned zone, storey or capture.
+        zone: String,
+        /// Number of points compared.
+        point_count: u64,
+        /// Fraction of compared points within tolerance, from 0 to 1.
+        within_tolerance_fraction: f64,
+    },
 }
 
 impl DomainEvent {
@@ -104,6 +135,9 @@ impl DomainEvent {
             DomainEvent::RFIAnswered { .. } => "rfi_answered",
             DomainEvent::SubmittalApproved { .. } => "submittal_approved",
             DomainEvent::PaymentApplicationSubmitted { .. } => "payment_application_submitted",
+            DomainEvent::CaptureQaCompleted { .. } => "capture_qa_completed",
+            DomainEvent::DeviationAnalysed { .. } => "deviation_analysed",
+            DomainEvent::ComplianceChecked { .. } => "compliance_checked",
         }
     }
 }

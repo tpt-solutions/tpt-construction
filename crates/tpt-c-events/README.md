@@ -22,7 +22,8 @@ the domain *can* record, not something it already does.
 - Nine typed `DomainEvent` variants spanning the domain (`ModelImported`,
   `QuantityAdjusted`, `CostItemApplied`, `EstimateApproved`, `ScheduleUpdated`,
   `RFICreated`, `RFIAnswered`, `SubmittalApproved`,
-  `PaymentApplicationSubmitted`), each with a stable `kind()` name.
+  `PaymentApplicationSubmitted`, `CaptureQaCompleted`, `DeviationAnalysed`), each with a
+  stable `kind()` name.
 - `EventStore<E>`: append-only log with `append` (assigns 1-based sequence),
   `version`, `get(seq)`, `all`, `iter_from(offset)` for incremental replay, and
   `to_json` / `from_json` persistence of the whole log.

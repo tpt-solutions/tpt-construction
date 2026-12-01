@@ -8,6 +8,8 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `Element::validate` and `Project::try_add_element`, which refuse duplicate ids
+  and non-finite or negative quantities (`ModelError`). `add_element` is unchanged.
 - Unit tests for element lookup and filtering, builder coverage, base-unit
   quantity conversion, serde round-trips of projects and elements, and
   rejected unknown tags (16 tests).

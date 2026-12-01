@@ -246,4 +246,24 @@ mod tests {
         let json = serde_json::json!({"asset_id": "nope", "sensor_ids": ["T-1"]});
         assert!(serde_json::from_value::<SensorMapping>(json).is_err());
     }
+
+    #[test]
+    fn latest_is_push_order_not_timestamp_order() {
+        // Documented behaviour: an out-of-order push still counts as the latest.
+        let mut state = TwinState::new();
+        state.push_reading(SensorReading::new(
+            "P-1",
+            "2026-01-01T10:00:00Z",
+            101.0,
+            "kPa",
+        ));
+        state.push_reading(SensorReading::new(
+            "P-1",
+            "2026-01-01T09:00:00Z",
+            99.0,
+            "kPa",
+        ));
+        let latest = state.latest_for("P-1").expect("a reading");
+        assert_eq!(latest.timestamp, "2026-01-01T09:00:00Z");
+    }
 }

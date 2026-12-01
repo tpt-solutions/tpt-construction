@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `SubcontractorId`, `VendorId` and `PurchaseOrderId` identifiers, for the
+  subcontractor and procurement crates.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

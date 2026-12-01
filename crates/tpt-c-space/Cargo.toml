@@ -14,6 +14,7 @@ keywords = ["construction", "spaces", "occupancy", "leases", "fm"]
 workspace = true
 
 [dependencies]
+thiserror.workspace = true
 serde.workspace = true
 tpt-c-core.workspace = true
 tpt-c-model.workspace = true

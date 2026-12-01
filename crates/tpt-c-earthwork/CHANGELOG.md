@@ -6,6 +6,13 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `grid` module: `ElevationGrid` (a neutral DEM input), `surface_volumes` for
+  bank cut and fill between two grids, `CutFillBalance::from_grids`,
+  `MassHaulDiagram::from_grid_columns` (one station per column), and
+  `CutFillBalance::haul_cost`, which applies the haul factor to cost only.
+
 ### Fixed
 
 - CutFillBalance haul_factor documentation states it is recorded for reporting only; it is not applied to any quantity.

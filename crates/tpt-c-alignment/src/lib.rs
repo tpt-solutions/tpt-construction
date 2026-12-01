@@ -264,6 +264,37 @@ mod tests {
         assert!((el.elevation_at(100.0) - 100.5).abs() < 1e-9);
     }
 
+    /// Worked example, standard crest curve: entry grade +3%, exit grade -2%,
+    /// length 100 m, starting at 100 m elevation. The high point is where the
+    /// slope is zero, at x = -g1·L/(g2 - g1) = 60 m. Its elevation is 100.9 m,
+    /// 0.9 m above the start of the curve.
+    #[test]
+    fn vertical_curve_crest_matches_the_textbook_apex() {
+        let el = VerticalElement::VerticalCurve {
+            start_elevation: 100.0,
+            grade_in: 0.03,
+            grade_out: -0.02,
+            length: 100.0,
+        };
+        let apex_x: f64 = -0.03 * 100.0 / (-0.02 - 0.03);
+        assert!((apex_x - 60.0).abs() < 1e-12);
+        let h = 1e-4;
+        let slope_at_apex = (el.elevation_at(apex_x + h) - el.elevation_at(apex_x - h)) / (2.0 * h);
+        assert!(slope_at_apex.abs() < 1e-6, "slope {slope_at_apex}");
+        assert!((el.elevation_at(apex_x) - 100.9).abs() < 1e-9);
+    }
+
+    /// Superelevation crosses zero (the level point, where the cross-section is flat
+    /// and the rotation axis sits on the centreline) when the transition has taken up
+    /// the crown: t = |crown| / (max - crown). For -2% crown and 6% max, that is 25%
+    /// of the runoff, which is 25 m on a 100 m runoff.
+    #[test]
+    fn superelevation_level_point_is_a_quarter_of_the_runoff() {
+        let se = Superelevation::new(0.06, 100.0, -0.02);
+        assert!(se.rate_at(25.0).abs() < 1e-12);
+        assert!(se.rate_at(24.0) < 0.0 && se.rate_at(26.0) > 0.0);
+    }
+
     #[test]
     fn station_format() {
         assert_eq!(Station::from_metres(10500).format(), "10+500.0");

@@ -7,6 +7,10 @@
 //! haul optimization, and volumetric conversions on construction sites.
 
 use serde::{Deserialize, Serialize};
+
+pub mod grid;
+
+pub use grid::{surface_volumes, ElevationGrid, GridError, SurfaceVolumes};
 use tpt_c_units::Volume;
 
 /// A swell or shrink ratio expressed as a fraction (0.25 = 25% swell).
@@ -108,8 +112,10 @@ pub struct CutFillBalance {
     pub fill_bank: f64,
     /// Excess cut in bank cubic metres (negative = deficit).
     pub excess_cut: f64,
-    /// Haul distance factor. Recorded for reporting only: this type does not
-    /// apply it to any quantity.
+    /// Haul distance factor, a cost weight. It is applied by
+    /// [`CutFillBalance::haul_cost`] and by nothing else. Volumes are never scaled
+    /// by it, because haul distance changes what hauling costs, not how much
+    /// material there is.
     pub haul_factor: f64,
 }
 

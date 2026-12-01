@@ -376,6 +376,10 @@ pub fn round_to_decimals(value: f64, decimals: u32) -> f64 {
     signed * rounded / factor
 }
 
+pub mod summation;
+
+pub use summation::{KahanSum, NeumaierSum};
+
 #[cfg(test)]
 mod tests {
     use super::*;

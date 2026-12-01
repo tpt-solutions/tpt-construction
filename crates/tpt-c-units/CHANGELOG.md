@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `summation` module: `KahanSum` and `NeumaierSum` for compensated summation of
+  quantities.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

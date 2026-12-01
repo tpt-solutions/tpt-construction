@@ -6,6 +6,11 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Worked-example tests for the crest vertical curve (apex location and
+  elevation) and the superelevation level point.
+
 ### Fixed
 
 - Vertical curve elevation used (g2 - g1) / L; the parabola needs (g2 - g1) / (2L). Test expectations corrected.

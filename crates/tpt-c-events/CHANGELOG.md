@@ -6,6 +6,10 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `DomainEvent::ComplianceChecked`, carrying the rule-set id and version.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added
@@ -22,3 +26,5 @@ All notable changes to this crate are documented here. Format based on
 - Built-in projections: `EventTypeCounter` (per-kind counts) and `AuditTimeline`
   (chronological `AuditLine` records).
 - `AuditTrail` convenience alias for `EventStore<DomainEvent>`.
+- `DomainEvent::CaptureQaCompleted` and `DomainEvent::DeviationAnalysed`, for the
+  capture QA (`tpt-c-capture`) and scan deviation (`tpt-c-scan`) workflows.
