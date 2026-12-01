@@ -18,6 +18,7 @@
 
 use std::process::ExitCode;
 
+mod doctor;
 mod packs_cli;
 mod rules_cli;
 
@@ -64,6 +65,7 @@ fn main() -> ExitCode {
         "verify" => verify(rest),
         "rules" => rules_cli::run(rest),
         "pack" => packs_cli::run(rest),
+        "doctor" => doctor::run(rest),
         #[cfg(feature = "serve")]
         "serve" => serve::run_cli(rest),
         #[cfg(not(feature = "serve"))]
@@ -90,6 +92,7 @@ COMMANDS:
     rules       Install, list, pin and remove verify rule sets
     pack        Install, update, pin and remove takeoff rule packs
     serve       Run a small JSON-over-HTTP server (build with --features serve)
+    doctor      Check this machine for problems that stop tpt from working
     help        Show this help, or `tpt help <COMMAND>` for one command
 
 Run `tpt <COMMAND> --help` for the options of a single command.
@@ -208,6 +211,7 @@ fn command_help(command: &str) -> Option<&'static str> {
         "qto" => Some(QTO_HELP),
         "verify" => Some(VERIFY_HELP),
         "pack" => Some(packs_cli::help()),
+        "doctor" => Some(doctor::help()),
         "serve" => Some(SERVE_HELP),
         _ => None,
     }

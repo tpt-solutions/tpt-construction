@@ -7,6 +7,7 @@ All notable changes to this example are documented here. Format based on
 
 ### Added
 
+- `tpt doctor`: checks the tpt version, `curl` (needed for pack downloads), `core.autocrlf` inside a git repository, and the wasm32 target. Prints a fix for each warning. Exits 1 only when a check fails.
 - `tpt rules install|list|remove|pin|unpin`: an installed store for verify rule sets (`~/.tpt/rules`, `TPT_RULES_DIR`, `--rules-dir`). Installs are self-tested and refused on failure.
 - `tpt verify <MODEL.json> <RULES.json|ID[@VERSION]>`: accepts an installed id as well as a file.
 - `tpt verify <MODEL.json> <RULES.json>`: check a model against a declarative rule set and print the report; exits 1 when a check fails.

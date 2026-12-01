@@ -18,6 +18,9 @@ cargo run -p tpt -- estimate test-data/golden/sample-model.json \
 
 # HTTP server (requires the feature flag)
 cargo run -p tpt --features serve -- serve [--addr <addr>] [--token <secret>]
+
+# check this machine (curl, git autocrlf, wasm32 target) and print fixes
+cargo run -p tpt -- doctor
 ```
 
 Short flags `-c`, `-o` are accepted for `--cost-db` and `--output`; running
