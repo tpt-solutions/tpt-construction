@@ -7,6 +7,10 @@ All notable changes to this example are documented here. Format based on
 
 ### Added
 
+- `tpt rules install|list|remove|pin|unpin`: an installed store for verify rule sets (`~/.tpt/rules`, `TPT_RULES_DIR`, `--rules-dir`). Installs are self-tested and refused on failure.
+- `tpt verify <MODEL.json> <RULES.json|ID[@VERSION]>`: accepts an installed id as well as a file.
+- `tpt verify <MODEL.json> <RULES.json>`: check a model against a declarative rule set and print the report; exits 1 when a check fails.
+- `tpt qto --surface <FILE> --design <FILE>`: elevation grids (JSON) for the earthworks rules EW-01 and EW-02.
 - `tpt pack` (install, update, list, pin, unpin, remove, check) for takeoff packs.
 - `tpt qto --pack <ID|FILE>` runs an installed pack; the default is the bundled generic pack. JSON output records the pack id, version and hash.
 

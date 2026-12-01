@@ -454,6 +454,7 @@ dependencies = [
  "tpt-c-core",
  "tpt-c-cost",
  "tpt-c-csv",
+ "tpt-c-earthwork",
  "tpt-c-estimating",
  "tpt-c-model",
  "tpt-c-qto-export",
@@ -461,6 +462,7 @@ dependencies = [
  "tpt-c-quantities",
  "tpt-c-schedule",
  "tpt-c-units",
+ "tpt-c-verify",
  "tpt-c-xlsx",
  "uuid",
 ]

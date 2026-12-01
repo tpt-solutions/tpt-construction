@@ -22,6 +22,8 @@ tpt-c-estimating.workspace = true
 tpt-c-csv.workspace = true
 tpt-c-xlsx.workspace = true
 tpt-c-qto-pack.workspace = true
+tpt-c-earthwork.workspace = true
+tpt-c-verify.workspace = true
 tpt-c-qto-export.workspace = true
 # `serve` subcommand (thin hand-rolled HTTP server), enabled via the feature.
 tpt-c-schedule = { workspace = true, optional = true }

@@ -19,6 +19,7 @@
 use std::process::ExitCode;
 
 mod packs_cli;
+mod rules_cli;
 
 #[cfg(feature = "serve")]
 mod serve;
@@ -60,6 +61,8 @@ fn main() -> ExitCode {
         },
         "estimate" => estimate(rest),
         "qto" => qto(rest),
+        "verify" => verify(rest),
+        "rules" => rules_cli::run(rest),
         "pack" => packs_cli::run(rest),
         #[cfg(feature = "serve")]
         "serve" => serve::run_cli(rest),
@@ -83,6 +86,8 @@ USAGE:
 COMMANDS:
     estimate    Price a model against a cost database and write an .xlsx estimate
     qto         Run a takeoff rule pack over a model and write rule lines (JSON, CSV, HTML)
+    verify      Check a model against a JSON rule set and write a compliance report
+    rules       Install, list, pin and remove verify rule sets
     pack        Install, update, pin and remove takeoff rule packs
     serve       Run a small JSON-over-HTTP server (build with --features serve)
     help        Show this help, or `tpt help <COMMAND>` for one command
@@ -109,15 +114,51 @@ OPTIONS:
                             Openings above 1.0 m² are deducted from their host walls.
     -p, --pack <ID|FILE>    Installed pack id, or a pack file (default: tpt/generic-takeoff)
         --packs-dir <DIR>   Pack store directory (see `tpt pack --help`)
+        --surface <FILE>    Existing-ground elevation grid (JSON, see below)
+        --design <FILE>     Design elevation grid (JSON, see below)
     -f, --format <FMT>      json (default), csv, po-csv, or html
     -o, --output <FILE>     Write to FILE instead of standard output
 
-Model-level rules only (EW-01 and EW-02 need elevation grids, so they are not run
-here). The standard reference on every line is not yet confirmed.
+Earthworks rules (EW-01, EW-02) need both --surface and --design. Without them they
+are reported as skipped. A grid file is a JSON object:
+    {\"origin\": [x, y], \"cell\": 1.0, \"cols\": 3, \"rows\": 2,
+     \"values\": [10.0, null, 10.5, 11.0, 11.2, 10.9]}
+where values are row-major elevations in metres (null means no data).
+The standard reference on every line is not yet confirmed.
 
 EXAMPLES:
     tpt qto model.json
     tpt qto model.json --openings openings.json --format csv --output takeoff.csv
+    tpt qto model.json --surface ground.json --design formation.json
+";
+
+const VERIFY_HELP: &str = "tpt verify — check a model against a JSON rule set
+
+USAGE:
+    tpt verify <MODEL.json> <RULES.json|ID[@VERSION]> [--output <FILE>]
+
+ARGUMENTS:
+    <MODEL.json>            Neutral project model to check
+    <RULES.json|ID>         Rule-set file, or an installed id such as acme/walls
+                            (`tpt rules list` shows installed sets)
+
+OPTIONS:
+    -o, --output <FILE>     Write the report to FILE instead of standard output
+
+A rule set is a JSON object with `meta` (id, version, title, source) and `rules`.
+Each rule has an id, a title, an optional `category`, and one `constraint`:
+    {\"MinQuantity\": {\"name\": \"GrossVolume\", \"min\": 0.5}}
+    {\"MaxQuantity\": {\"name\": \"GrossVolume\", \"max\": 9.0}}
+    {\"RequiredProperty\": {\"name\": \"LoadBearing\"}}
+    \"RequiredMaterial\"
+Unknown fields are refused. The report names the rule set id and version, so a
+result can be traced to the exact rules that produced it. The command exits with
+status 1 when any check fails.
+
+The tool ships no regulatory rules. Write the rule set and check its source line.
+
+EXAMPLES:
+    tpt verify model.json checks.json --output report.json
 ";
 
 const ESTIMATE_HELP: &str = "tpt estimate — price a model against a cost database
@@ -165,6 +206,7 @@ fn command_help(command: &str) -> Option<&'static str> {
     match command {
         "estimate" => Some(ESTIMATE_HELP),
         "qto" => Some(QTO_HELP),
+        "verify" => Some(VERIFY_HELP),
         "pack" => Some(packs_cli::help()),
         "serve" => Some(SERVE_HELP),
         _ => None,
@@ -274,6 +316,79 @@ fn estimate(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Check a model against a declarative rule set and print the compliance report.
+fn verify(args: &[String]) -> ExitCode {
+    let mut paths: Vec<String> = Vec::new();
+    let mut output: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--output" | "-o" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            other if !other.starts_with('-') => paths.push(other.to_string()),
+            other => {
+                eprintln!("unexpected argument: {other}");
+                return usage_error();
+            }
+        }
+        i += 1;
+    }
+    let [model_path, rules_path] = paths.as_slice() else {
+        eprintln!("expected <MODEL.json> and <RULES.json>");
+        return usage_error();
+    };
+    let project = match read_json(model_path) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let set = match rules_cli::resolve(&rules_cli::rules_dir(None), rules_path)
+        .and_then(|doc| doc.build().map_err(|e| format!("{rules_path}: {e}")))
+    {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let report = tpt_c_verify::verify(&project, &set);
+    let text = match serde_json::to_string_pretty(&report) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("serialize report: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let write = match &output {
+        Some(path) => std::fs::write(
+            path,
+            format!(
+                "{text}
+"
+            ),
+        )
+        .map_err(|e| format!("write {path}: {e}")),
+        None => {
+            println!("{text}");
+            Ok(())
+        }
+    };
+    if let Err(e) = write {
+        eprintln!("{e}");
+        return ExitCode::FAILURE;
+    }
+    if report.is_compliant() {
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("{} check(s) failed", report.failed);
+        ExitCode::FAILURE
+    }
+}
+
 /// One opening as written in the openings file.
 #[derive(serde::Deserialize)]
 struct OpeningJson {
@@ -281,9 +396,29 @@ struct OpeningJson {
     area: f64,
 }
 
+/// An elevation grid as written in a grid file (see `tpt qto --help`).
+#[derive(serde::Deserialize)]
+struct GridJson {
+    origin: [f64; 2],
+    cell: f64,
+    cols: usize,
+    rows: usize,
+    values: Vec<Option<f64>>,
+}
+
+/// Read and validate an elevation grid file.
+fn read_grid(path: &str) -> Result<tpt_c_earthwork::ElevationGrid, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("read {path}: {e}"))?;
+    let g: GridJson = serde_json::from_str(&text).map_err(|e| format!("parse {path}: {e}"))?;
+    tpt_c_earthwork::ElevationGrid::new(g.origin, g.cell, g.cols, g.rows, g.values)
+        .map_err(|e| format!("{path}: {e}"))
+}
+
 fn qto(args: &[String]) -> ExitCode {
     let mut model_path: Option<String> = None;
     let mut openings_path: Option<String> = None;
+    let mut surface_path: Option<String> = None;
+    let mut design_path: Option<String> = None;
     let mut pack_arg: Option<String> = None;
     let mut packs_dir_arg: Option<String> = None;
     let mut format = "json".to_string();
@@ -295,6 +430,14 @@ fn qto(args: &[String]) -> ExitCode {
             "--openings" | "-O" => {
                 i += 1;
                 openings_path = args.get(i).cloned();
+            }
+            "--surface" => {
+                i += 1;
+                surface_path = args.get(i).cloned();
+            }
+            "--design" => {
+                i += 1;
+                design_path = args.get(i).cloned();
             }
             "--format" | "-f" => {
                 i += 1;
@@ -366,10 +509,24 @@ fn qto(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let grids = match (&surface_path, &design_path) {
+        (Some(s), Some(d)) => match read_grid(s).and_then(|s| read_grid(d).map(|d| (s, d))) {
+            Ok(pair) => Some(pair),
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        },
+        (None, None) => None,
+        _ => {
+            eprintln!("--surface and --design must be given together");
+            return usage_error();
+        }
+    };
     let inputs = tpt_c_qto_pack::Inputs {
         project: &project,
         openings: &openings,
-        grids: None,
+        grids: grids.as_ref().map(|(s, d)| (s, d)),
     };
     let run = match tpt_c_qto_pack::run(&pack, &inputs) {
         Ok(r) => r,
@@ -379,7 +536,7 @@ fn qto(args: &[String]) -> ExitCode {
         }
     };
     for rule in &run.skipped {
-        eprintln!("skipped {rule}: needs elevation grids (not available to `tpt qto`)");
+        eprintln!("skipped {rule}: needs --surface and --design elevation grids");
     }
     let lines = run.lines;
     let rendered = match format.as_str() {
