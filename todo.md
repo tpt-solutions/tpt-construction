@@ -396,11 +396,11 @@ Review of stubs, todos and tooling. No stub bodies were found (`todo!`, `unimple
 - [x] Add `scripts/check.sh`: runs every gate in the documented order with CI's flags (`--quick` runs fmt, clippy and tests only). It passes end to end
 - [x] Correct the README crate count (50 -> 51) to match the workspace and AGENTS.md
 - [x] Correct stale todo claims: the box-and-CSG opening subtraction in Phase 12 is done (`tpt-c-csg` handles non-box shapes), and the "second IFC2x3 sample" contradiction is replaced with the real gap
-- [ ] Add an MSRV 1.82 CI job. Not done: the 1.82 toolchain is not installed here, so the job cannot be checked locally
-- [ ] Commit the working tree. `tpt-c-csg` is untracked, and `tpt-c-ifc` depends on it, so a commit that omits it will not build
+- [ ] Decide the MSRV. AGENTS.md and clippy.toml say 1.82, but the workspace does not build on 1.82 or 1.85: `quick-xml 0.42` (pinned `^0.42` in the root Cargo.toml) needs rustc 1.86, and `uuid 1.26` needs `getrandom 0.4`, which needs edition 2024. Options: (a) raise the MSRV to 1.86 and document it, or (b) lower the quick-xml and uuid pins and fix any API breaks. Then add a CI job that runs `cargo check --workspace --all-targets --all-features` on the chosen toolchain. Not decided: this changes a stated project policy
+- [x] Commit the working tree (done in d0ae1b6). The gltf-viewer work that was still in progress is not included
 ### Adoption tooling (proposed, not started)
 - [ ] Prebuilt `tpt` binaries from release tags (e.g. cargo-dist) for Windows, macOS and Linux, so estimators do not need a Rust toolchain. Priority 1
-- [ ] Add `.gitattributes` to fix line endings (`* text=auto eol=lf` for source, docs and fixtures), removing the CRLF gotcha in AGENTS.md. Renormalize only after the working tree is committed. Priority 2
+- [x] Add `.gitattributes` to fix line endings (`* text=auto eol=lf`, with binary rules for xlsx, las and images). The index already held LF in every text file, so no content changed. Priority 2
 - [ ] `tpt doctor`: check the Rust toolchain, the wasm32 target, `core.autocrlf`, and curl (needed for pack downloads), and print the fix for each failure
 - [ ] `tpt mcp`: a stdio MCP server exposing takeoff, verify and estimate to AI assistants, so they can run the real engines on a model
 - [ ] JSON Schema export for the neutral model, takeoff pack and verify rule-set formats, so editors can validate files as they are written

@@ -1,0 +1,12 @@
+# Store text as LF in the repository and check it out as LF, on every OS.
+# Keeps the Windows autocrlf gotcha in AGENTS.md from breaking `cargo fmt --check`.
+* text=auto eol=lf
+
+# Binary fixtures and outputs: never normalize.
+*.xlsx binary
+*.las binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.wasm binary
+*.zip binary
