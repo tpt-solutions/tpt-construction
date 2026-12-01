@@ -59,6 +59,16 @@ assert_eq!(project.name, "Demo Project");
 assert_eq!(project.element_count(), 1);
 ```
 
+## Geometry and relationships
+
+- `geometry::element_meshes` builds world-space triangle meshes for products whose
+  shape is an extruded area solid (rectangle or closed polyline profile), placed
+  through `IfcLocalPlacement` chains. Other shapes (B-rep, mapped items, swept
+  solids) give no mesh, and openings are not subtracted.
+- Relationships are indexed once per conversion, so conversion is linear in the file
+  size. A 20,000-wall IFC4 file converts in about 135 ms in release (ignored
+  benchmark in `tests/relationships.rs`).
+
 ## Crate relationships
 
 - **Depends on:** `serde`, `thiserror`, `tpt-c-classification`,

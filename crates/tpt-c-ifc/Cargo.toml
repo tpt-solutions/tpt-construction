@@ -14,6 +14,7 @@ keywords = ["construction", "bim", "ifc", "step", "parser"]
 serde.workspace = true
 thiserror.workspace = true
 tpt-c-classification.workspace = true
+tpt-c-geometry.workspace = true
 tpt-c-core.workspace = true
 tpt-c-ids.workspace = true
 tpt-c-model.workspace = true

@@ -12,6 +12,8 @@
 
 use std::collections::HashMap;
 
+pub mod geometry;
+pub use geometry::{element_meshes, subtract_openings, ElementMesh, OpeningReport};
 use thiserror::Error;
 use tpt_c_core::{ElementId, ProjectId};
 use tpt_c_ids::{ExternalId, IdFactory};
@@ -501,12 +503,21 @@ impl<'a> Parser<'a> {
 /// Maps a STEP entity type to a neutral model category.
 fn category_for_type(ty: &str) -> Option<&'static str> {
     match ty.to_ascii_uppercase().as_str() {
+        // IFC2x3 and IFC4 names; the StandardCase variants are the IFC2x3 forms.
         "IFCWALL" | "IFCWALLSTANDARDCASE" => Some("Wall"),
-        "IFCSLAB" => Some("Slab"),
-        "IFCCOLUMN" => Some("Column"),
+        "IFCSLAB" | "IFCSLABSTANDARDCASE" => Some("Slab"),
+        "IFCCOLUMN" | "IFCCOLUMNSTANDARDCASE" => Some("Column"),
         "IFCBEAM" | "IFCBEAMSTANDARDCASE" => Some("Beam"),
-        "IFCDOOR" => Some("Door"),
-        "IFCWINDOW" => Some("Window"),
+        "IFCMEMBER" | "IFCMEMBERSTANDARDCASE" => Some("Member"),
+        "IFCPLATE" | "IFCPLATESTANDARDCASE" => Some("Plate"),
+        "IFCDOOR" | "IFCDOORSTANDARDCASE" => Some("Door"),
+        "IFCWINDOW" | "IFCWINDOWSTANDARDCASE" => Some("Window"),
+        "IFCROOF" => Some("Roof"),
+        "IFCSTAIR" | "IFCSTAIRFLIGHT" => Some("Stair"),
+        "IFCRAILING" => Some("Railing"),
+        "IFCCOVERING" => Some("Covering"),
+        "IFCFOOTING" => Some("Footing"),
+        "IFCPILE" => Some("Pile"),
         "IFCSPACE" => Some("Space"),
         _ => None,
     }
@@ -530,6 +541,7 @@ pub fn to_model(doc: &StepDoc) -> Result<Project, IfcError> {
     let project_id = ProjectId::from_uuid(IdFactory::deterministic(&project_guid));
     let mut project = Project::new(project_id, project_name);
 
+    let rels = Relations::new(doc);
     for entity in doc.by_type_prefix("IFC") {
         let Some(category) = category_for_type(&entity.ty) else {
             continue;
@@ -548,19 +560,19 @@ pub fn to_model(doc: &StepDoc) -> Result<Project, IfcError> {
         let mut element =
             Element::new(id, name, category).with_external_id(ExternalId::IfcGuid(guid.clone()));
 
-        if let Some(storey) = contained_structure_name(doc, entity.id) {
+        if let Some(storey) = contained_structure_name(doc, &rels, entity.id) {
             element = element.in_storey(storey);
         }
-        element.material_layers = material_layers_for(doc, entity.id);
+        element.material_layers = material_layers_for(doc, &rels, entity.id);
 
-        for (ps_name, props) in property_sets_for(doc, entity.id)? {
+        for (ps_name, props) in property_sets_for(doc, &rels, entity.id)? {
             let mut ps = PropertySet::new(ps_name);
             for (k, v) in props {
                 ps = ps.with(k, v);
             }
             element = element.with_property_set(ps);
         }
-        for (qs_name, quants) in quantity_sets_for(doc, entity.id)? {
+        for (qs_name, quants) in quantity_sets_for(doc, &rels, entity.id)? {
             let mut qs = QuantitySet::new(qs_name);
             for (k, q) in quants {
                 qs = qs.with(k, q);
@@ -574,22 +586,74 @@ pub fn to_model(doc: &StepDoc) -> Result<Project, IfcError> {
     Ok(project)
 }
 
+/// Relationship entities indexed by the element ids they relate to.
+///
+/// Built once per conversion. Looking up one element then touches only that
+/// element's relations, instead of rescanning every relationship in the file, so
+/// conversion stays linear in the size of the file.
+struct Relations<'a> {
+    containment: HashMap<usize, Vec<&'a StepEntity>>,
+    definitions: HashMap<usize, Vec<&'a StepEntity>>,
+    materials: HashMap<usize, Vec<&'a StepEntity>>,
+}
+
+impl<'a> Relations<'a> {
+    fn new(doc: &'a StepDoc) -> Self {
+        Self {
+            containment: index_by_related(doc, "IFCRELCONTAINEDINSPATIALSTRUCTURE"),
+            definitions: index_by_related(doc, "IFCRELDEFINESBYPROPERTIES"),
+            materials: index_by_related(doc, "IFCRELASSOCIATESMATERIAL"),
+        }
+    }
+}
+
+/// The element ids a relationship lists (its `RelatedObjects`, at position 4,
+/// or position 2 in the legacy hand-written layout).
+fn related_ids(rel: &StepEntity) -> Vec<usize> {
+    rel.list_at(4)
+        .or_else(|| rel.list_at(2))
+        .map(|l| {
+            l.iter()
+                .filter_map(|v| match v {
+                    StepValue::Ref(r) => Some(*r),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Map each related element id to the relationships of type `ty` that list it.
+/// Relationships are visited in id order, so results do not depend on the
+/// hash map's iteration order.
+fn index_by_related<'a>(doc: &'a StepDoc, ty: &str) -> HashMap<usize, Vec<&'a StepEntity>> {
+    let mut rels = doc.by_type(ty);
+    rels.sort_by_key(|r| r.id);
+    let mut map: HashMap<usize, Vec<&'a StepEntity>> = HashMap::new();
+    for rel in rels {
+        for id in related_ids(rel) {
+            let entry = map.entry(id).or_default();
+            if entry.last().map(|r| r.id) != Some(rel.id) {
+                entry.push(rel);
+            }
+        }
+    }
+    map
+}
+
 /// For an element, find the name of the spatial structure containing it.
-fn contained_structure_name(doc: &StepDoc, element_id: usize) -> Option<String> {
-    for rel in doc.by_type("IFCRELCONTAINEDINSPATIALSTRUCTURE") {
-        if let Some(list) = rel.list_at(4).or_else(|| rel.list_at(2)) {
-            let contains = list
-                .iter()
-                .any(|v| matches!(v, StepValue::Ref(r) if *r == element_id));
-            if contains {
-                if let Some(struct_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) {
-                    if let Ok(s) = doc.get(struct_id) {
-                        if let Some(n) = s.str_at(2).filter(|n| !n.is_empty()) {
-                            return Some(n.to_string());
-                        }
-                        return Some(format!("#{}", struct_id));
-                    }
+fn contained_structure_name(
+    doc: &StepDoc,
+    rels: &Relations<'_>,
+    element_id: usize,
+) -> Option<String> {
+    for rel in rels.containment.get(&element_id).into_iter().flatten() {
+        if let Some(struct_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) {
+            if let Ok(s) = doc.get(struct_id) {
+                if let Some(n) = s.str_at(2).filter(|n| !n.is_empty()) {
+                    return Some(n.to_string());
                 }
+                return Some(format!("#{}", struct_id));
             }
         }
     }
@@ -600,24 +664,13 @@ type PropertyMap = Vec<(String, Vec<(String, PropertyValue)>)>;
 type QuantityMap = Vec<(String, Vec<(String, Quantity)>)>;
 
 /// Collect (property-set-name, [(prop-name, value)]) for an element.
-fn property_sets_for(doc: &StepDoc, element_id: usize) -> Result<PropertyMap, IfcError> {
+fn property_sets_for(
+    doc: &StepDoc,
+    rels: &Relations<'_>,
+    element_id: usize,
+) -> Result<PropertyMap, IfcError> {
     let mut out = Vec::new();
-    for rel in doc.by_type("IFCRELDEFINESBYPROPERTIES") {
-        let related: Vec<usize> = rel
-            .list_at(4)
-            .or_else(|| rel.list_at(2))
-            .map(|l| {
-                l.iter()
-                    .filter_map(|v| match v {
-                        StepValue::Ref(r) => Some(*r),
-                        _ => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        if !related.contains(&element_id) {
-            continue;
-        }
+    for rel in rels.definitions.get(&element_id).into_iter().flatten() {
         let Some(ps_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) else {
             continue;
         };
@@ -660,24 +713,13 @@ fn single_value(params: &[StepValue]) -> Option<PropertyValue> {
 }
 
 /// Collect (quantity-set-name, [(q-name, quantity)]) for an element.
-fn quantity_sets_for(doc: &StepDoc, element_id: usize) -> Result<QuantityMap, IfcError> {
+fn quantity_sets_for(
+    doc: &StepDoc,
+    rels: &Relations<'_>,
+    element_id: usize,
+) -> Result<QuantityMap, IfcError> {
     let mut out = Vec::new();
-    for rel in doc.by_type("IFCRELDEFINESBYPROPERTIES") {
-        let related: Vec<usize> = rel
-            .list_at(4)
-            .or_else(|| rel.list_at(2))
-            .map(|l| {
-                l.iter()
-                    .filter_map(|v| match v {
-                        StepValue::Ref(r) => Some(*r),
-                        _ => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        if !related.contains(&element_id) {
-            continue;
-        }
+    for rel in rels.definitions.get(&element_id).into_iter().flatten() {
         let Some(qs_id) = rel.ref_at(5).or_else(|| rel.ref_at(4)) else {
             continue;
         };
@@ -748,6 +790,7 @@ pub struct IfcOpening {
 ///
 /// Returns an error if a relationship points at an entity that does not exist.
 pub fn openings(doc: &StepDoc) -> Result<Vec<IfcOpening>, IfcError> {
+    let rels = Relations::new(doc);
     let mut out = Vec::new();
     for rel in doc.by_type("IFCRELVOIDSELEMENT") {
         let (Some(host_ref), Some(opening_ref)) = (rel.ref_at(4), rel.ref_at(5)) else {
@@ -764,14 +807,18 @@ pub fn openings(doc: &StepDoc) -> Result<Vec<IfcOpening>, IfcError> {
         out.push(IfcOpening {
             host: IdFactory::deterministic_element(host_guid),
             guid: opening_guid.to_string(),
-            area_m2: opening_area(doc, opening.id)?,
+            area_m2: opening_area(doc, &rels, opening.id)?,
         });
     }
     Ok(out)
 }
 
-fn opening_area(doc: &StepDoc, element_id: usize) -> Result<Option<f64>, IfcError> {
-    for (_, quantities) in quantity_sets_for(doc, element_id)? {
+fn opening_area(
+    doc: &StepDoc,
+    rels: &Relations<'_>,
+    element_id: usize,
+) -> Result<Option<f64>, IfcError> {
+    for (_, quantities) in quantity_sets_for(doc, rels, element_id)? {
         for (name, q) in quantities {
             if matches!(name.as_str(), "Area" | "NetArea" | "GrossArea") {
                 if let Quantity::Area(a) = q {
@@ -789,15 +836,12 @@ fn opening_area(doc: &StepDoc, element_id: usize) -> Result<Option<f64>, IfcErro
 /// A plain `IFCMATERIAL` has no thickness, so it is not turned into a layer. An
 /// element with only a plain material therefore has no layers, and rules that need
 /// a thickness report that element rather than guessing one.
-fn material_layers_for(doc: &StepDoc, element_id: usize) -> Vec<MaterialLayer> {
-    let related_to_element = |rel: &StepEntity| {
-        rel.list_at(4)
-            .is_some_and(|items| items.contains(&StepValue::Ref(element_id)))
-    };
-    for rel in doc.by_type("IFCRELASSOCIATESMATERIAL") {
-        if !related_to_element(rel) {
-            continue;
-        }
+fn material_layers_for(
+    doc: &StepDoc,
+    rels: &Relations<'_>,
+    element_id: usize,
+) -> Vec<MaterialLayer> {
+    for rel in rels.materials.get(&element_id).into_iter().flatten() {
         let Some(material_ref) = rel.ref_at(5) else {
             continue;
         };

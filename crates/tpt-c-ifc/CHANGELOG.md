@@ -8,6 +8,15 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `geometry::element_meshes` also meshes faceted B-reps (`IfcFacetedBrep` with single-loop planar faces) and mapped items (`IfcMappedItem`, uniform-scale Cartesian transformation operators), and circle profiles (tessellated as 128-gons, area within 0.02% of the circle).
+- `subtract_openings` and `OpeningReport`: cuts `IfcRelVoidsElement` openings out of their hosts where both are axis-aligned boxes (exact, via `tpt_c_geometry::boxes`). Other openings or hosts are reported in `skipped` and the host keeps its uncut mesh.
+- Faceted B-rep faces with holes: holes are bridged into the outer loop before ear clipping.
+- Swept solids along an `IfcPolyline` directrix: `IfcSweptDiskSolid` (solid disks) and `IfcSurfaceCurveSweptAreaSolid`. Hollow disks and trimmed parameter ranges are refused.
+- Revolved area solids (`IfcRevolvedAreaSolid`): full or partial turns about an axis in the profile plane, partial turns capped at both ends.
+- `geometry::element_meshes`: triangle meshes for products whose shape is an extruded area solid (rectangle or closed polyline profile, placed through `IfcLocalPlacement` chains). Concave profiles are ear-clipped. Unsupported shapes (B-rep, mapped items, swept solids, circles) are left out, not guessed. Openings are not subtracted.
+- Relationship index built once per conversion (`Relations`). Conversion was quadratic in the number of relationships: a 20,000-wall file took over two minutes; it now takes about 135 ms in release.
+- Entity categories for IFC2x3 standard-case classes, members, plates, roofs, stairs, railings, coverings, footings and piles.
+- Relationship and malformed-input tests (`tests/relationships.rs`): dangling host and layer-set references, every prefix of the fixture, and an ignored 20,000-wall parse benchmark.
 - `openings`: openings from `IFCRELVOIDSELEMENT`, each with its host's `ElementId`
   (the id `to_model` gives the host), the opening GUID, and its area quantity.
 - Material layers from `IFCRELASSOCIATESMATERIAL` (through a layer-set usage or

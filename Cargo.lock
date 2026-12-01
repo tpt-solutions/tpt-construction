@@ -737,6 +737,7 @@ dependencies = [
  "thiserror",
  "tpt-c-classification",
  "tpt-c-core",
+ "tpt-c-geometry",
  "tpt-c-ids",
  "tpt-c-model",
  "tpt-c-units",
