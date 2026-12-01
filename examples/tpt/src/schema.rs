@@ -36,7 +36,7 @@ without editing the data file (the parsers reject unknown keys such as
 }
 
 /// Serialize the schema for the named format, or `None` if the format is unknown.
-fn schema_json(format: &str) -> Option<String> {
+pub(crate) fn schema_json(format: &str) -> Option<String> {
     let text = match format {
         "model" => serde_json::to_string_pretty(&schemars::schema_for!(Project)),
         "pack" => serde_json::to_string_pretty(&schemars::schema_for!(PackManifest)),

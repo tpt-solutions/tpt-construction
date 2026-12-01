@@ -27,6 +27,7 @@ Part of the [tpt-construction](../../README.md) workspace.
 - `Identified` and `ProjectScoped` traits implemented by domain aggregates
 - Pure data and traits only: no IO, and dependencies limited to `serde`,
   `thiserror`, and `uuid`
+- Optional `schema` feature (`schemars`): the id newtypes implement `JsonSchema` and render as UUID strings in the schema.
 
 ## Usage
 

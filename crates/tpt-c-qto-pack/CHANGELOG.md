@@ -24,3 +24,4 @@ All notable changes to this crate are documented here. Format based on
   files. Same-version different-content installs are refused. Writes are atomic.
 - The bundled generic pack `tpt/generic-takeoff` 1.0.0, with ten rules and a
   sample. A test checks it against the built-in rules on the IFC fixture.
+- Optional `schema` feature (`schemars`): `PackManifest` implements `JsonSchema`. `tpt schema pack` prints the schema.

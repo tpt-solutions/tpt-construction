@@ -29,6 +29,7 @@ const TARGET_ELEMENT: u32 = 34963;
 
 /// A glTF 2.0 document.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GltfDocument {
     /// Asset header.
     pub asset: Asset,
@@ -50,6 +51,7 @@ pub struct GltfDocument {
 
 /// glTF asset metadata.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Asset {
     /// glTF version.
     pub version: String,
@@ -59,6 +61,7 @@ pub struct Asset {
 
 /// A glTF scene.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Scene {
     /// Root node indices.
     pub nodes: Vec<usize>,
@@ -66,6 +69,7 @@ pub struct Scene {
 
 /// A glTF node (one per model element).
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Node {
     /// Node name (element name).
     pub name: String,
@@ -83,6 +87,7 @@ pub struct Node {
 
 /// A glTF mesh.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Mesh {
     /// Mesh primitives.
     pub primitives: Vec<Primitive>,
@@ -90,6 +95,7 @@ pub struct Mesh {
 
 /// A glTF primitive.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Primitive {
     /// Vertex attribute accessors by semantic.
     pub attributes: HashMap<String, usize>,
@@ -101,6 +107,7 @@ pub struct Primitive {
 
 /// A glTF accessor.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Accessor {
     /// Owning buffer view.
     pub buffer_view: usize,
@@ -121,6 +128,7 @@ pub struct Accessor {
 
 /// A glTF buffer view.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BufferView {
     /// Owning buffer.
     pub buffer: usize,
@@ -134,6 +142,7 @@ pub struct BufferView {
 
 /// A glTF buffer.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Buffer {
     /// Total byte length.
     pub byte_length: usize,
@@ -612,5 +621,96 @@ mod tests {
         assert_eq!(base64_encode(b"Man"), "TWFu");
         assert_eq!(base64_encode(b"Ma"), "TWE=");
         assert_eq!(base64_encode(b"M"), "TQ==");
+    }
+}
+
+#[cfg(test)]
+mod mesh_export_tests {
+    use super::*;
+
+    const CUBE: [[f64; 3]; 8] = [
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [2.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 3.0],
+        [2.0, 0.0, 3.0],
+        [2.0, 1.0, 3.0],
+        [0.0, 1.0, 3.0],
+    ];
+    const CUBE_TRIS: [[u32; 3]; 12] = [
+        [0, 2, 1],
+        [0, 3, 2],
+        [4, 5, 6],
+        [4, 6, 7],
+        [0, 1, 5],
+        [0, 5, 4],
+        [1, 2, 6],
+        [1, 6, 5],
+        [2, 3, 7],
+        [2, 7, 6],
+        [3, 0, 4],
+        [3, 4, 7],
+    ];
+
+    fn item(positions: &'static [[f64; 3]], triangles: &'static [[u32; 3]]) -> MeshItem<'static> {
+        MeshItem {
+            name: "box",
+            category: "Wall",
+            positions,
+            triangles,
+        }
+    }
+
+    #[test]
+    fn a_box_exports_with_its_bounds_and_a_consistent_buffer() {
+        let doc = export_meshes(&[item(&CUBE, &CUBE_TRIS)]).expect("exports");
+        assert_eq!(doc.nodes.len(), 1);
+        assert_eq!(doc.meshes.len(), 1);
+        let pos = &doc.accessors[0];
+        assert_eq!(pos.count, 8);
+        assert_eq!(pos.min.as_deref(), Some(&[0.0, 0.0, 0.0][..]));
+        assert_eq!(pos.max.as_deref(), Some(&[2.0, 1.0, 3.0][..]));
+        let idx = &doc.accessors[1];
+        assert_eq!(idx.count, 36);
+        assert_eq!(idx.component_type, CT_UINT);
+        // The buffer holds exactly the two views: 8 * 12 bytes of positions, 36 * 4 of indices.
+        assert_eq!(doc.buffers[0].byte_length, 8 * 12 + 36 * 4);
+        assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn the_json_parses_and_names_the_node() {
+        let doc = export_meshes(&[item(&CUBE, &CUBE_TRIS)]).expect("exports");
+        let v: serde_json::Value =
+            serde_json::from_str(&doc.to_json().expect("serializes")).expect("valid JSON");
+        assert_eq!(v["asset"]["version"], "2.0");
+        assert_eq!(v["nodes"][0]["name"], "box");
+        assert_eq!(v["nodes"][0]["extras"]["category"], "Wall");
+    }
+
+    #[test]
+    fn an_index_past_the_positions_is_refused() {
+        const BAD: [[u32; 3]; 1] = [[0, 1, 8]];
+        assert!(matches!(
+            export_meshes(&[item(&CUBE, &BAD)]),
+            Err(GltfError::IndexOutOfRange { .. })
+        ));
+    }
+
+    #[test]
+    fn a_non_finite_position_is_refused() {
+        const BAD: [[f64; 3]; 3] = [[0.0, 0.0, 0.0], [f64::NAN, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        assert!(matches!(
+            export_meshes(&[item(&BAD, &[[0, 1, 2]])]),
+            Err(GltfError::NonFinite { .. })
+        ));
+    }
+
+    #[test]
+    fn no_items_gives_an_empty_scene() {
+        let doc = export_meshes(&[]).expect("exports");
+        assert!(doc.nodes.is_empty());
+        assert!(doc.scenes[0].nodes.is_empty());
     }
 }

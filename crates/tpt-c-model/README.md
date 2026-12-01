@@ -26,6 +26,7 @@ Part of the [tpt-construction](../../README.md) workspace.
   `Zone`, `System`
 - Fully `serde`-serializable and deterministic; consumes `tpt-c-core`,
   `tpt-c-ids`, `tpt-c-units`, and `tpt-c-classification` types
+- Optional `schema` feature (`schemars`): `Project` and its element types implement `JsonSchema`; `tpt schema model` prints the schema.
 
 ## Usage
 

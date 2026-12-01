@@ -6,6 +6,10 @@ All notable changes to this crate are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- Optional `schema` feature (`schemars`): id types implement `JsonSchema`, for the `tpt schema` export.
+
 ## [0.1.0] - 2026-09-17
 
 ### Added

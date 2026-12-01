@@ -21,6 +21,7 @@ All notable changes to this crate are documented here. Format based on
 - Unit tests for element lookup and filtering, builder coverage, base-unit
   quantity conversion, serde round-trips of projects and elements, and
   rejected unknown tags (16 tests).
+- Optional `schema` feature (`schemars`): `Project` and its element types implement `JsonSchema`. `tpt schema model` prints the schema.
 
 ## [0.1.0] - 2026-09-17
 

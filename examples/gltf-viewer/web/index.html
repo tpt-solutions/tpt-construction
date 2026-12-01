@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFC glTF viewer</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f4f2; --fg: #1d1d1b; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #1b1b1a; --fg: #eeeeea; }
+  }
+  :root[data-theme="dark"] { --bg: #1b1b1a; --fg: #eeeeea; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
+  #status { position: fixed; left: 16px; top: 12px; font: 14px/1.4 system-ui, sans-serif; z-index: 1; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="status">Loading model.gltf&hellip;</div>
+<script type="module">
+  import * as THREE from 'three';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+  const status = document.getElementById('status');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 100000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 1.4));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+  sun.position.set(5, 10, 7);
+  scene.add(sun);
+
+  // IFC is Z-up. glTF is Y-up, and the exporter writes IFC coordinates unchanged,
+  // so the loaded scene is turned a quarter turn about X to stand the model up.
+  const loader = new GLTFLoader();
+  loader.load(
+    'model.gltf',
+    (gltf) => {
+      const model = gltf.scene;
+      model.rotation.x = -Math.PI / 2;
+      model.traverse((o) => {
+        if (o.isMesh) {
+          o.material = new THREE.MeshStandardMaterial({
+            color: 0xb8b4a8, roughness: 0.8, metalness: 0.0, side: THREE.DoubleSide,
+          });
+        }
+      });
+      scene.add(model);
+
+      const box = new THREE.Box3().setFromObject(model);
+      const centre = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3()).length();
+      controls.target.copy(centre);
+      camera.position.copy(centre).add(new THREE.Vector3(size * 0.6, -size * 0.9, size * 0.5));
+      camera.near = size / 1000;
+      camera.far = size * 20;
+      camera.updateProjectionMatrix();
+      controls.update();
+      status.textContent = `${model.children.length} element(s). Drag to orbit, scroll to zoom.`;
+    },
+    undefined,
+    (err) => {
+      status.textContent = 'Could not load model.gltf: ' + (err && err.message ? err.message : err)
+        + '. Serve this folder over HTTP (see README); browsers block file:// loads.';
+    },
+  );
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  renderer.setAnimationLoop(() => {
+    controls.update();
+    renderer.render(scene, camera);
+  });
+</script>
+</body>
+</html>

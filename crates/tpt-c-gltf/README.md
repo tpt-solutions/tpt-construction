@@ -12,6 +12,9 @@ Part of the [tpt-construction](../../README.md) workspace.
 
 ## Features
 
+- `export_meshes(&[MeshItem]) -> Result<GltfDocument, GltfError>`: real triangle meshes, one node
+  per element, with a shared embedded buffer. Non-finite positions and out-of-range triangle
+  indices are refused (`GltfError::NonFinite`, `GltfError::IndexOutOfRange`)
 - `export(&Project) -> GltfDocument`: one glTF node per element plus a project root node
 - Per-element scale from `Length` / `Height` / `Width` property values (unit-cube fallback)
 - Element metadata mirrored into node `extras`: category, storey, external id, classification
@@ -52,6 +55,27 @@ let json = doc.to_json()?;
 // `to_json` returns `Err(GltfError::NonFinite { .. })` instead of panicking
 // when a dimension is NaN or infinite.
 ```
+
+## Real triangle meshes
+
+Use `export_meshes` when you already have triangles, for example the cut geometry from
+`tpt-c-ifc` or `tpt-c-csg`. `export` remains the path for models that carry only dimensions.
+
+```rust
+use tpt_c_gltf::{export_meshes, MeshItem};
+
+let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+let triangles = [[0, 1, 2]];
+let doc = export_meshes(&[MeshItem {
+    name: "Slab",
+    category: "IfcSlab",
+    positions: &positions,
+    triangles: &triangles,
+}])?;
+let json = doc.to_json()?;
+```
+
+A working viewer that uses this output is in [`examples/gltf-viewer`](../../examples/gltf-viewer).
 
 ## Crate relationships
 

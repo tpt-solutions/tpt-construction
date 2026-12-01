@@ -20,3 +20,4 @@ All notable changes to this crate are documented here. Format based on
 
 No regulatory rule content is included. The NZBC clause E2 and F6 rule sets are
 blocked on clause review.
+- Optional `schema` feature (`schemars`): `DeclarativeRuleSet` implements `JsonSchema`. `tpt schema rules` prints the schema.

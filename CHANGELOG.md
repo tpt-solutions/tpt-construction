@@ -13,6 +13,7 @@ changes are documented in each crate's own `CHANGELOG.md`.
   build on 1.82 or 1.85: `quick-xml` 0.42 needs rustc 1.86, and `uuid` 1.26 pulls
   in `getrandom` 0.4 (edition 2024). No dependency was downgraded or replaced. A
   CI job checks the workspace on 1.86.
+- `.gitattributes` sets LF line endings for text files and marks binary formats (xlsx, las, images, wasm, zip) as binary. The index already held LF, so no file content changed.
 
 ### Added
 
@@ -80,6 +81,11 @@ changes are documented in each crate's own `CHANGELOG.md`.
 - CI: workspace-membership check (`scripts/check-workspace-members.sh`)
   failing when a `crates/*` directory is not in `[workspace] members`, and
   a `cargo doc --workspace --no-deps` rustdoc job (warnings denied).
+- JSON Schema export: `tpt schema model|pack|rules` prints the schema for the model, takeoff pack and verify rule-set formats. The types sit behind an optional `schema` feature (`schemars`) in `tpt-c-model`, `tpt-c-qto-pack`, `tpt-c-verify` and their core, id, unit and classification dependencies.
+- `tpt doctor`: checks `curl`, `core.autocrlf` inside a git repository, and the wasm32 target, and prints a fix for each warning.
+- `tpt mcp`: a stdio Model Context Protocol server with read-only `takeoff`, `verify` and `estimate` tools. Not yet tested with a real MCP client.
+- Release workflow `.github/workflows/release.yml`: a `v*` tag builds prebuilt `tpt` binaries for Linux x86_64, Windows x86_64 and macOS arm64, and publishes them with a SHA256SUMS file. Not yet run on GitHub; there is no Intel macOS build.
+- `tpt-c-gltf::export_meshes` writes real triangle meshes to glTF, and `examples/gltf-viewer` cuts IFC openings and shows the result in a static three.js page. The viewer has not been opened in a browser.
 
 ### Changed
 

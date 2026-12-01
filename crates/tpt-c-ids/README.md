@@ -27,6 +27,7 @@ Part of the [tpt-construction](../../README.md) workspace.
 - `ExternalIdConflict` error reporting the external id and the internal id
   that already owns it
 - Re-exports the `tpt-c-core` id newtypes for convenience
+- Optional `schema` feature (`schemars`): id types implement `JsonSchema`, for the `tpt schema` export.
 
 ## Usage
 

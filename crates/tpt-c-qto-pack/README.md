@@ -159,6 +159,13 @@ escape the store directory.
 takeoff conventions as data. Its output matches the built-in rules in
 `tpt-c-qto-rules-nz` on the same model, which a test checks.
 
+## JSON Schema
+
+With the `schema` feature, `PackManifest` implements `JsonSchema`, and `tpt schema pack`
+prints the schema for a pack file, so an editor can check a pack as it is written. The
+schema describes the file format. The self-test samples are checked by `Pack::from_bytes`
+when the pack loads, not by the schema.
+
 ## Limits
 
 - Rule selection is deliberately simple: products are limited to two quantities on one element, and no

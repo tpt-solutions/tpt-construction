@@ -35,6 +35,12 @@ Rust for checks the constraints cannot express.
 checked by someone qualified to read it, and each should be stored as a rule set with
 its source and edition set. This crate supplies the engine that would run them.
 
+## JSON Schema
+
+With the `schema` feature, `DeclarativeRuleSet` implements `JsonSchema`, and `tpt schema rules`
+prints the schema for a rule-set file. The schema describes the file format only. Rule sets are
+self-tested when they are installed (`tpt rules install`), which the schema does not do.
+
 ## Limits
 
 - Constraints look at one element at a time. Relationships between elements are not

@@ -91,6 +91,8 @@ full endpoint list.
 ```bash
 cargo run -p tpt -- qto test-data/golden/sample-model.json --format csv
 cargo run -p tpt -- pack check <FILE.json>      # validate and self-test a pack
+cargo run -p tpt -- schema model                # JSON Schema for the model format
+cargo run -p tpt -- doctor                      # check curl, git autocrlf and the wasm32 target
 ```
 
 `tpt qto` runs the takeoff rules over a model (`--openings FILE`,
@@ -98,6 +100,9 @@ cargo run -p tpt -- pack check <FILE.json>      # validate and self-test a pack
 `tpt verify` checks a model against a JSON rule set and writes a compliance report. `tpt pack` installs, updates, pins and removes
 versioned rule packs; see [cookbook/23-nz-takeoff-rules-and-export.md](cookbook/23-nz-takeoff-rules-and-export.md)
 and [cookbook/25-write-and-install-a-takeoff-pack.md](cookbook/25-write-and-install-a-takeoff-pack.md).
+
+`tpt mcp` serves `takeoff`, `verify` and `estimate` to AI assistants over MCP (stdio); see
+[examples/tpt/README.md](examples/tpt/README.md).
 
 ### Learning path
 

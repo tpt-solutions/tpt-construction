@@ -19,6 +19,7 @@
 use std::process::ExitCode;
 
 mod doctor;
+mod mcp;
 mod packs_cli;
 mod rules_cli;
 mod schema;
@@ -65,6 +66,7 @@ fn main() -> ExitCode {
         "qto" => qto(rest),
         "verify" => verify(rest),
         "rules" => rules_cli::run(rest),
+        "mcp" => mcp::run(),
         "pack" => packs_cli::run(rest),
         "schema" => schema::run(rest),
         "doctor" => doctor::run(rest),
@@ -92,6 +94,7 @@ COMMANDS:
     qto         Run a takeoff rule pack over a model and write rule lines (JSON, CSV, HTML)
     verify      Check a model against a JSON rule set and write a compliance report
     rules       Install, list, pin and remove verify rule sets
+    mcp         Serve takeoff, verify and estimate to AI assistants over MCP (stdio)
     pack        Install, update, pin and remove takeoff rule packs
     serve       Run a small JSON-over-HTTP server (build with --features serve)
     doctor      Check this machine for problems that stop tpt from working

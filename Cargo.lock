@@ -191,6 +191,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gltf-viewer"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tpt-c-gltf",
+ "tpt-c-ifc",
+]
+
+[[package]]
 name = "ifc-import"
 version = "0.1.0"
 dependencies = [

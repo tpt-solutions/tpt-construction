@@ -23,6 +23,7 @@ Part of the [tpt-construction](../../README.md) workspace.
 - `ProjectClassificationMap`: bi-directional project-category↔classification
   map with `insert`, `classify`, and `category_for`
 - Pure, serializable data — only `serde` as a dependency
+- Optional `schema` feature (`schemars`): classification types implement `JsonSchema`, for the `tpt schema` export.
 
 ## Usage
 

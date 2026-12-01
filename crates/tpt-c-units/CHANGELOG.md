@@ -10,6 +10,7 @@ All notable changes to this crate are documented here. Format based on
 
 - `summation` module: `KahanSum` and `NeumaierSum` for compensated summation of
   quantities.
+- Optional `schema` feature (`schemars`): unit and quantity types implement `JsonSchema`, for the `tpt schema` export.
 
 ## [0.1.0] - 2026-09-17
 

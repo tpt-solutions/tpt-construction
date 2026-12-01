@@ -10,6 +10,7 @@ All notable changes to this crate are documented here. Format based on
 
 - `SubcontractorId`, `VendorId` and `PurchaseOrderId` identifiers, for the
   subcontractor and procurement crates.
+- Optional `schema` feature (`schemars`): the id newtypes implement `JsonSchema` and render as UUID strings in the schema.
 
 ## [0.1.0] - 2026-09-17
 

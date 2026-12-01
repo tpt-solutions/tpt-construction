@@ -4,6 +4,17 @@ Thanks for helping build the construction layer of the TPT ecosystem. This
 document covers the commands, conventions, and checks that keep the
 workspace green.
 
+## How to contribute
+
+Contributions are accepted as **issues only**. Please report bugs, request
+features, and raise questions by opening an issue. Pull requests are not
+accepted, so please don't send code changes or patches; describe the change
+you'd like in the issue instead.
+
+The commands and conventions below describe how the workspace is built and
+checked. They are useful for understanding the project and for reproducing
+issues you report.
+
 ## Development commands
 
 Stable Rust, edition 2021, MSRV **1.86** (see `clippy.toml`). CI sets
@@ -115,6 +126,7 @@ from line 1–2 of any `.rs` file under `crates/` or `examples/`.
 
 ## License
 
-Contributions are dual-licensed **MIT OR Apache-2.0**, and by submitting a
-patch you agree to license your work under those terms (see the contribution
-license text in `spec.txt` §27).
+The project is dual-licensed **MIT OR Apache-2.0**. Because contributions are
+accepted as issues only, no code is contributed by submitting a patch; any
+ideas or text you post in an issue are not licensed under those terms unless
+stated otherwise (see the contribution license text in `spec.txt` §27).

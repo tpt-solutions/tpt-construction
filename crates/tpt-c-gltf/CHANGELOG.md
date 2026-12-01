@@ -14,6 +14,7 @@ All notable changes to this crate are documented here. Format based on
 
 ### Added
 
+- `export_meshes` and `MeshItem`: real triangle meshes, one node per element, with a shared embedded buffer. Refuses non-finite positions (`GltfError::NonFinite`) and out-of-range indices (`GltfError::IndexOutOfRange`). Tests cover bounds, buffer layout, JSON shape and both refusals.
 - `GltfDocument::validate()` checks node scales/translations and accessor bounds
   are finite.
 - `GltfError` error type.
@@ -21,6 +22,7 @@ All notable changes to this crate are documented here. Format based on
 ### Fixed
 
 - NaN dimensions are reported by to_json as NonFinite instead of being clamped to 0.001.
+- Every glTF struct now serializes with camelCase field names (`bufferViews`, `byteOffset`, ...). The output used Rust field names, which is not valid glTF, so viewers would reject it.
 
 ## [0.1.0] - 2026-09-17
 

@@ -25,6 +25,7 @@ Part of the [tpt-construction](../../README.md) workspace.
 - `PaintCoverage` for litres↔area coverage math
 - `round_to_decimals` (half away from zero) for presentable takeoff numbers
 - Only `serde` as a dependency; fully deterministic and IO-free
+- Optional `schema` feature (`schemars`): unit and quantity types implement `JsonSchema`, for the `tpt schema` export.
 
 ## Usage
 

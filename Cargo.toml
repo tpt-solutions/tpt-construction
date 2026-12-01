@@ -59,6 +59,7 @@ members = [
     "examples/field-execution-e2e",
     "examples/field-offline-sync",
      "examples/earthwork-cut-fill",
+     "examples/gltf-viewer",
      "examples/tpt",
      "examples/wasm-browser-demo",
      "examples/starter",
