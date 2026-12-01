@@ -66,4 +66,25 @@ jobs:
           path: ~/.cargo/bin/cargo-deny
           key: ${{ runner.os }}-cargo-deny-bin-v1
       - run: command -v cargo-deny || cargo install cargo-deny --locked
-      - run: cargo deny check --all-features
+      - run: cargo deny check
+
+  wasm:
+    name: WASM builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo build -p tpt-c-wasm --target wasm32-unknown-unknown
+      - run: cargo build -p tpt-c-wasm --target wasm32-unknown-unknown --no-default-features
+
+  golden:
+    name: Golden estimate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: >
+          cargo run -q -p tpt -- estimate test-data/golden/sample-model.json
+          --cost-db test-data/golden/rates.csv --output "$RUNNER_TEMP/estimate.xlsx"

@@ -848,8 +848,164 @@ fn sweep_outline(
     Some((verts, tris))
 }
 
-/// `IfcSweptDiskSolid`: a circle swept along a polyline. Hollow disks (inner radius
-/// above zero) and trimmed parameter ranges are refused.
+/// Unit bisector of the two segments meeting at path vertex `k` (0 < k < last), the
+/// normal of the mitre plane at that joint. `None` for a reversal.
+fn mitre_normal(path: &[Vec3], k: usize) -> Option<Vec3> {
+    let d_in = (path[k] - path[k - 1]).normalize();
+    let d_out = (path[k + 1] - path[k]).normalize();
+    let s = d_in + d_out;
+    (s.length() > 1e-9).then(|| s.normalize())
+}
+
+/// A closed box, outward-facing, spanning `lateral` on both sides of `origin` in the
+/// two directions perpendicular to `t`, and from the plane through `origin` to
+/// `2 * lateral` along `t` (on the positive side when `positive`, else negative).
+/// Intersecting a solid with it keeps the part of the solid on that side of the plane.
+fn half_space_box(origin: Vec3, t: Vec3, lateral: f64, positive: bool) -> Mesh {
+    let helper = if t.x.abs() < 0.9 {
+        Vec3::new(1.0, 0.0, 0.0)
+    } else {
+        Vec3::new(0.0, 1.0, 0.0)
+    };
+    let u1 = (helper - t * helper.dot(t)).normalize();
+    let u2 = t.cross(u1);
+    let (s_lo, s_hi) = if positive {
+        (0.0, 2.0 * lateral)
+    } else {
+        (-2.0 * lateral, 0.0)
+    };
+    let mut vertices: Vec<Point3> = Vec::with_capacity(8);
+    for i in 0..8usize {
+        let a = if i & 1 == 0 { -lateral } else { lateral };
+        let b = if i & 2 == 0 { -lateral } else { lateral };
+        let s = if i & 4 == 0 { s_lo } else { s_hi };
+        let p = origin + u1 * a + u2 * b + t * s;
+        vertices.push(Point3::new(p.x, p.y, p.z));
+    }
+    let quads = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ];
+    let mut triangles = Vec::with_capacity(12);
+    for [a, b, c, d] in quads {
+        triangles.push([a, b, c]);
+        triangles.push([a, c, d]);
+    }
+    outward(Mesh::new(vertices, triangles))
+}
+
+/// The mesh with its triangles reversed if its signed volume is negative, so that it
+/// faces outward. Applied to closed meshes only.
+fn outward(mesh: Mesh) -> Mesh {
+    let signed: f64 = mesh
+        .triangles
+        .iter()
+        .map(|&[a, b, c]| {
+            let (p, q, s) = (mesh.vertices[a], mesh.vertices[b], mesh.vertices[c]);
+            let (p, q, s) = (
+                Vec3::new(p.x, p.y, p.z),
+                Vec3::new(q.x, q.y, q.z),
+                Vec3::new(s.x, s.y, s.z),
+            );
+            p.dot(q.cross(s)) / 6.0
+        })
+        .sum();
+    if signed >= 0.0 {
+        return mesh;
+    }
+    let triangles = mesh.triangles.iter().map(|&[a, b, c]| [a, c, b]).collect();
+    Mesh::new(mesh.vertices, triangles)
+}
+
+/// Turn `v` by the minimal rotation that takes unit vector `from` to unit vector `to`
+/// (Rodrigues' formula). `None` when the two are opposite, since no unique turn exists.
+fn rotate_between(v: Vec3, from: Vec3, to: Vec3) -> Option<Vec3> {
+    let axis = from.cross(to);
+    let sin = axis.length();
+    let cos = from.dot(to);
+    if sin < 1e-12 {
+        return (cos > 0.0).then_some(v);
+    }
+    let k = axis * (1.0 / sin);
+    Some(v * cos + k.cross(v) * sin + k * (k.dot(v) * (1.0 - cos)))
+}
+
+/// A profile swept along a polyline, in path-local coordinates.
+///
+/// Convention, for bends (the only case where a choice is needed):
+///
+/// - Each leg is a straight prism. The profile is carried from leg to leg by projecting
+///   its x axis onto the next leg's plane (a rotation-minimising frame), so the profile
+///   turns with the path rather than being reset at each joint.
+/// - Each joint is mitred: every leg is cut by the joint's bisector plane, keeping its
+///   own side, and the legs are joined with CSG union.
+///
+/// For a circle the result is exact, since the profile is rotation-invariant. For other
+/// profiles the result is exact when the profile is symmetric about the bend plane, and
+/// otherwise it follows the convention above.
+fn sweep_polyline(outline: &[Vec3], path: &[Vec3], start_x: Vec3) -> Option<Mesh> {
+    let last = path.len() - 1;
+    // Lateral reach for the half-space boxes: well beyond the whole path.
+    let extent = path.iter().map(|p| p.length()).fold(0.0, f64::max)
+        + outline.iter().map(|p| p.length()).fold(0.0, f64::max);
+    let lateral = 10.0 * extent + 1.0;
+
+    let tangents: Vec<Vec3> = (0..last)
+        .map(|j| (path[j + 1] - path[j]).normalize())
+        .collect();
+    let mut x = start_x;
+    let mut shape: Option<Mesh> = None;
+    for j in 0..last {
+        let seg = [path[j], path[j + 1]];
+        let t = tangents[j];
+        // The first leg's x axis is made perpendicular to its tangent; later legs turn
+        // the previous x axis by the rotation that takes the old tangent to the new one.
+        x = if j == 0 {
+            x - t * x.dot(t)
+        } else {
+            rotate_between(x, tangents[j - 1], t)?
+        };
+        if x.length() < 1e-12 {
+            return None;
+        }
+        x = x.normalize();
+        let (verts, tris) = sweep_outline(outline, &seg, x)?;
+        let points: Vec<Point3> = verts.iter().map(|v| Point3::new(v.x, v.y, v.z)).collect();
+        let mut leg = outward(Mesh::new(points, tris));
+        // Cut the leg at its interior joints, keeping the side of each mitre plane it lies on.
+        if j > 0 {
+            let keep = half_space_box(path[j], mitre_normal(path, j)?, lateral, true);
+            leg = tpt_c_csg::intersection(&leg, &keep);
+        }
+        if j + 1 < last {
+            let keep = half_space_box(path[j + 1], mitre_normal(path, j + 1)?, lateral, false);
+            leg = tpt_c_csg::intersection(&leg, &keep);
+        }
+        shape = Some(match shape {
+            None => leg,
+            Some(acc) => tpt_c_csg::union(&acc, &leg),
+        });
+    }
+    let shape = shape?;
+    (!shape.triangles.is_empty()).then_some(shape)
+}
+
+/// Mesh vertices and triangles, placed in the world by `frame`.
+fn to_world_geometry(mesh: Mesh, frame: &Frame) -> (Vec<Vec3>, Vec<[usize; 3]>) {
+    let verts = mesh
+        .vertices
+        .iter()
+        .map(|p| frame.apply(Vec3::new(p.x, p.y, p.z)))
+        .collect();
+    (verts, mesh.triangles)
+}
+
+/// `IfcSweptDiskSolid`: a circle swept along a polyline, with bends per
+/// [`sweep_polyline`]. Hollow disks and trimmed parameter ranges are refused.
 fn swept_disk_solid(
     doc: &StepDoc,
     id: usize,
@@ -883,15 +1039,14 @@ fn swept_disk_solid(
     } else {
         Vec3::new(0.0, 1.0, 0.0)
     };
-    let start_x = helper - t0 * helper.dot(t0);
-    let (verts, tris) = sweep_outline(&outline, &path, start_x)?;
-    let to_world: Vec<Vec3> = verts.iter().map(|v| world.apply(*v)).collect();
-    Some((to_world, tris))
+    let mesh = sweep_polyline(&outline, &path, helper - t0 * helper.dot(t0))?;
+    Some(to_world_geometry(mesh, world))
 }
 
-/// `IfcSurfaceCurveSweptAreaSolid`: an area profile swept along a polyline directrix.
-/// The directrix must start along the profile's Position Z axis, so the start plane
-/// is the Position's XY plane. Trimmed parameter ranges are refused.
+/// `IfcSurfaceCurveSweptAreaSolid`: an area profile swept along a polyline directrix,
+/// with bends per [`sweep_polyline`]. The directrix must start along the profile's
+/// Position Z axis, so the profile starts in the Position's XY plane. Trimmed parameter
+/// ranges are refused.
 fn surface_curve_swept_area_solid(
     doc: &StepDoc,
     id: usize,
@@ -915,10 +1070,8 @@ fn surface_curve_swept_area_solid(
     if position.axes[2].dot(t0).abs() < 1.0 - 1e-9 {
         return None;
     }
-    let (verts, tris) = sweep_outline(&outline, &path, position.axes[0])?;
-    let to_world = world.compose(&position);
-    let world_verts = verts.iter().map(|v| to_world.apply(*v)).collect();
-    Some((world_verts, tris))
+    let mesh = sweep_polyline(&outline, &path, position.axes[0])?;
+    Some(to_world_geometry(mesh, &world.compose(&position)))
 }
 
 /// A revolved area solid: the profile turned about an axis line by `Angle` radians.
@@ -1090,14 +1243,23 @@ pub struct OpeningReport {
     pub skipped: Vec<String>,
 }
 
-/// Subtract each opening from its host, where both are axis-aligned boxes. Other
-/// shapes are not cut: they are listed in `skipped`. Openings are read from
+/// The remaining shape of a host while its openings are subtracted: exact boxes while
+/// every cut so far has been box-by-box, else a mesh from the CSG difference.
+enum HostShape {
+    Boxes(Vec<BoundingBox>),
+    Solid(Mesh),
+}
+
+/// Subtract each opening from its host. Box openings in box hosts are cut exactly
+/// (`tpt_c_geometry::boxes`). Any other combination is cut with the polyhedral CSG
+/// difference (`tpt_c_csg`). Openings with no supported geometry are listed in
+/// `skipped`, and their host keeps the cuts made so far. Openings are read from
 /// `IfcRelVoidsElement` in relation-id order.
 pub fn subtract_openings(doc: &StepDoc) -> OpeningReport {
     let mut elements = element_meshes(doc);
     let mut skipped = Vec::new();
-    // Remaining pieces of each host that has been cut, keyed by host element id.
-    let mut pieces: BTreeMap<ElementId, Vec<BoundingBox>> = BTreeMap::new();
+    // Current shape of each host that has had at least one opening.
+    let mut hosts: BTreeMap<ElementId, HostShape> = BTreeMap::new();
 
     let mut rels = doc.by_type("IFCRELVOIDSELEMENT");
     rels.sort_by_key(|r| r.id);
@@ -1125,29 +1287,40 @@ pub fn subtract_openings(doc: &StepDoc) -> OpeningReport {
             skipped.push(format!("{label}: opening has no supported geometry"));
             continue;
         };
-        let Some(opening_box) = as_box(&Mesh::new(o_verts, o_tris)) else {
-            skipped.push(format!("{label}: opening is not an axis-aligned box"));
-            continue;
-        };
-        if let std::collections::btree_map::Entry::Vacant(slot) = pieces.entry(host_id) {
-            let Some(host_box) = as_box(&elements[index].mesh) else {
-                skipped.push(format!("{label}: host is not an axis-aligned box"));
-                continue;
-            };
-            slot.insert(vec![host_box]);
-        }
-        if let Some(current) = pieces.get_mut(&host_id) {
-            let mut next = Vec::new();
-            for piece in current.iter() {
-                next.extend(box_difference(piece, &opening_box));
+        let opening_mesh = Mesh::new(o_verts, o_tris);
+
+        let shape = hosts
+            .entry(host_id)
+            .or_insert_with(|| match as_box(&elements[index].mesh) {
+                Some(b) => HostShape::Boxes(vec![b]),
+                None => HostShape::Solid(elements[index].mesh.clone()),
+            });
+        let next = match (&*shape, as_box(&opening_mesh)) {
+            (HostShape::Boxes(pieces), Some(cutter)) => {
+                let mut out = Vec::new();
+                for piece in pieces {
+                    out.extend(box_difference(piece, &cutter));
+                }
+                HostShape::Boxes(out)
             }
-            *current = next;
-        }
+            (current, _) => {
+                let host_mesh = match current {
+                    HostShape::Boxes(pieces) => boxes_mesh(pieces),
+                    HostShape::Solid(m) => m.clone(),
+                };
+                HostShape::Solid(tpt_c_csg::difference(&host_mesh, &opening_mesh))
+            }
+        };
+        *shape = next;
     }
 
-    for (id, boxes) in pieces {
+    for (id, shape) in hosts {
         if let Some(e) = elements.iter_mut().find(|e| e.element == id) {
-            e.mesh = boxes_mesh(&boxes).with_owner(id);
+            let mesh = match shape {
+                HostShape::Boxes(pieces) => boxes_mesh(&pieces),
+                HostShape::Solid(m) => m,
+            };
+            e.mesh = mesh.with_owner(id);
         }
     }
     OpeningReport { elements, skipped }
@@ -1516,13 +1689,15 @@ mod tests {
     }
 
     #[test]
-    fn non_box_opening_is_reported_and_the_wall_is_left_uncut() {
-        let doc = parse(&wall_with_opening("IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.1)")).expect("parses");
+    fn non_box_opening_is_cut_with_the_csg_difference() {
+        // A circle of radius 0.05 m, 1 m deep, inside the wall: removes pi * 0.05^2 m3.
+        let doc =
+            parse(&wall_with_opening("IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.05)")).expect("parses");
         let report = subtract_openings(&doc);
-        assert_eq!(report.skipped.len(), 1);
-        assert!(report.skipped[0].contains("not an axis-aligned box"));
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
         let v = report.elements[0].mesh.volume().cubic_meters();
-        assert!((v - 1.2).abs() < 1e-9, "volume {v}");
+        let removed = std::f64::consts::PI * 0.05 * 0.05;
+        assert!((v - (1.2 - removed)).abs() < 1e-3, "volume {v}");
     }
 
     #[test]
@@ -1565,15 +1740,55 @@ mod tests {
     }
 
     #[test]
-    fn bent_swept_disk_is_refused_not_approximated() {
-        // A mitred joint is not an exact solid, so a bent path gives no mesh.
+    fn right_angle_bent_disk_is_the_mitred_pipe_volume() {
+        // Radius 1 disk along a right-angle path. Each leg is 2 m long, so it stops at
+        // z = 2 on one side of the mitre plane and is cut where x > 0: the wedge removed
+        // is the integral of x over the disk, 2/3 m3 per leg. Total 4 pi - 4/3.
         let body = "#20=IFCCARTESIANPOINT((0.,0.,0.));
             #21=IFCCARTESIANPOINT((0.,0.,2.));
             #24=IFCCARTESIANPOINT((2.,0.,2.));
             #22=IFCPOLYLINE((#20,#21,#24));
             #23=IFCSWEPTDISKSOLID(#22,1.,$,$,$);
             #8=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#23));";
-        assert!(meshes(&wall_source("(0.,0.,0.)", "$", body)).is_empty());
+        let out = meshes(&wall_source("(0.,0.,0.)", "$", body));
+        assert_eq!(out.len(), 1);
+        let v = out[0].mesh.volume().cubic_meters();
+        let exact = 4.0 * std::f64::consts::PI - 4.0 / 3.0;
+        assert!((v - exact).abs() / exact < 1e-2, "volume {v}");
+    }
+
+    #[test]
+    fn a_collinear_middle_vertex_gives_the_straight_sweep() {
+        // (0,0,0) -> (0,0,1) -> (0,0,4) is the same straight 4 m disk: 4 pi.
+        let body = "#20=IFCCARTESIANPOINT((0.,0.,0.));
+            #21=IFCCARTESIANPOINT((0.,0.,1.));
+            #24=IFCCARTESIANPOINT((0.,0.,4.));
+            #22=IFCPOLYLINE((#20,#21,#24));
+            #23=IFCSWEPTDISKSOLID(#22,1.,$,$,$);
+            #8=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#23));";
+        let out = meshes(&wall_source("(0.,0.,0.)", "$", body));
+        assert_eq!(out.len(), 1);
+        let v = out[0].mesh.volume().cubic_meters();
+        let exact = 4.0 * std::f64::consts::PI;
+        assert!((v - exact).abs() / exact < 1e-2, "volume {v}");
+    }
+
+    #[test]
+    fn symmetric_rectangle_bent_90_degrees_is_exact() {
+        // 0.2 x 0.4 m rectangle, bent about its 0.4 m axis. Each leg is 2 m long and loses
+        // 0.002 m3 to the mitre (the integral of x over the half-section), so the total is
+        // 2 * (2 * 0.08 - 0.002) = 0.316 m3.
+        let body = "#6=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,0.2,0.4);
+            #20=IFCCARTESIANPOINT((0.,0.,0.));
+            #21=IFCCARTESIANPOINT((0.,0.,2.));
+            #24=IFCCARTESIANPOINT((2.,0.,2.));
+            #22=IFCPOLYLINE((#20,#21,#24));
+            #23=IFCSURFACECURVESWEPTAREASOLID(#6,#4,#22,$,$,$);
+            #8=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',(#23));";
+        let out = meshes(&wall_source("(0.,0.,0.)", "$", body));
+        assert_eq!(out.len(), 1);
+        let v = out[0].mesh.volume().cubic_meters();
+        assert!((v - 0.316).abs() < 1e-6, "volume {v}");
     }
 
     #[test]

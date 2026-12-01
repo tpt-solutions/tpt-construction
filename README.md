@@ -30,7 +30,7 @@ until those checkouts are available locally.
 
 | Item | State |
 |---|---|
-| Library crates | 50 `tpt-c-*` crates — **all** workspace members, all with their own `README.md` and `CHANGELOG.md` |
+| Library crates | 51 `tpt-c-*` crates — **all** workspace members, all with their own `README.md` and `CHANGELOG.md` |
 | Examples / binaries | 11 — `ifc-import`, `quantity-takeoff`, `estimate-export`, `cpm-schedule`, `earthwork-cut-fill`, `scan-cut-fill`, `field-execution-e2e`, `field-offline-sync`, `wasm-browser-demo`, `starter`, and the `tpt` CLI |
 | Cookbook | 25 recipes in [cookbook/](cookbook/) |
 | Version | `0.1.0` (pre-1.0; APIs may change between releases) |
@@ -184,7 +184,7 @@ and crates.io metadata (`categories`/`keywords`).
 | Layer | Crates |
 |---|---|
 | Foundation | `tpt-c-core`, `tpt-c-ids`, `tpt-c-units`, `tpt-c-classification`, `tpt-c-model` |
-| Geometry & formats | `tpt-c-geometry`, `tpt-c-geo`, `tpt-c-ifc`, `tpt-c-bcf`, `tpt-c-gltf`, `tpt-c-las`, `tpt-c-dxf` |
+| Geometry & formats | `tpt-c-geometry`, `tpt-c-csg`, `tpt-c-geo`, `tpt-c-ifc`, `tpt-c-bcf`, `tpt-c-gltf`, `tpt-c-las`, `tpt-c-dxf` |
 | Estimating | `tpt-c-quantities`, `tpt-c-cost`, `tpt-c-estimating`, `tpt-c-change`, `tpt-c-csv`, `tpt-c-xlsx` |
 | Scheduling & controls | `tpt-c-schedule`, `tpt-c-risk`, `tpt-c-earned-value` |
 | Civil | `tpt-c-earthwork`, `tpt-c-alignment` |
@@ -206,6 +206,7 @@ and crates.io metadata (`categories`/`keywords`).
 | [tpt-c-classification](crates/tpt-c-classification/README.md) | MasterFormat, UniFormat, OmniClass, Uniclass support and project classification mapping |
 | [tpt-c-model](crates/tpt-c-model/README.md) | Neutral construction domain model: project, site, building, storey, zone, element, assembly, property/quantity sets |
 | [tpt-c-geometry](crates/tpt-c-geometry/README.md) | Points, vectors, meshes, bounding boxes, spatial indexing, area/volume, clash-detection primitives |
+| [tpt-c-csg](crates/tpt-c-csg/README.md) | Polyhedral constructive solid geometry: union, difference and intersection of closed triangle meshes |
 | [tpt-c-geo](crates/tpt-c-geo/README.md) | CRS, lat/long, local site coordinates, elevations, grids, datums, transformations |
 | [tpt-c-ifc](crates/tpt-c-ifc/README.md) | ISO-10303-21 (STEP) IFC parser mapping building elements to the neutral `tpt-c-model` |
 | [tpt-c-bcf](crates/tpt-c-bcf/README.md) | BIM Collaboration Format topics, viewpoints, comments, statuses, assignments (XML round-trip) |

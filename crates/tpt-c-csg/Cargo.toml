@@ -1,0 +1,17 @@
+[package]
+name = "tpt-c-csg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Polyhedral constructive solid geometry (union, difference, intersection) on closed triangle meshes"
+readme = "README.md"
+categories = ["science::geo", "data-structures"]
+keywords = ["csg", "boolean", "mesh", "bim", "construction"]
+
+[dependencies]
+tpt-c-geometry.workspace = true
+
+[lints]
+workspace = true

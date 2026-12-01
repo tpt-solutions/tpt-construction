@@ -483,7 +483,6 @@ dependencies = [
  "serde_json",
  "tpt-c-core",
  "tpt-c-ids",
- "tpt-c-model",
 ]
 
 [[package]]
@@ -501,7 +500,6 @@ name = "tpt-c-bcf"
 version = "0.1.0"
 dependencies = [
  "serde",
- "thiserror",
  "uuid",
 ]
 
@@ -566,6 +564,13 @@ dependencies = [
  "tpt-c-ids",
  "tpt-c-model",
  "tpt-c-units",
+]
+
+[[package]]
+name = "tpt-c-csg"
+version = "0.1.0"
+dependencies = [
+ "tpt-c-geometry",
 ]
 
 [[package]]
@@ -688,7 +693,6 @@ dependencies = [
  "serde_json",
  "tpt-c-core",
  "tpt-c-ids",
- "tpt-c-model",
 ]
 
 [[package]]
@@ -739,6 +743,7 @@ dependencies = [
  "thiserror",
  "tpt-c-classification",
  "tpt-c-core",
+ "tpt-c-csg",
  "tpt-c-geometry",
  "tpt-c-ids",
  "tpt-c-model",
@@ -758,7 +763,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "tpt-c-assets",
  "tpt-c-core",
  "tpt-c-ids",
 ]
@@ -934,7 +938,6 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tpt-c-core",
- "tpt-c-model",
 ]
 
 [[package]]
@@ -963,11 +966,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "tpt-c-assets",
- "tpt-c-equipment",
- "tpt-c-fm",
  "tpt-c-ids",
- "tpt-c-model",
 ]
 
 [[package]]
@@ -1012,7 +1011,6 @@ dependencies = [
  "tpt-c-schedule",
  "tpt-c-verify",
  "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]
@@ -1123,16 +1121,6 @@ dependencies = [
  "tpt-c-model",
  "tpt-c-quantities",
  "tpt-c-wasm",
-]
-
-[[package]]
-name = "web-sys"
-version = "0.3.104"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c435338968042f4f59a557f690a253676d47ce13ceb55d70100e7facf6620a30"
-dependencies = [
- "js-sys",
- "wasm-bindgen",
 ]
 
 [[package]]

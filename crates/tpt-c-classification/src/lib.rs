@@ -127,6 +127,92 @@ pub mod uniformat {
     }
 }
 
+/// NRM2 work sections (RICS New Rules of Measurement 2, detailed measurement for
+/// building works).
+///
+/// Provenance: the titles and numbers come from the Designing Buildings wiki page
+/// "NRM2: Detailed measurement for building works", which lists 41 numbered work
+/// sections with no sub-section numbering. The RICS print
+/// (`october_2021_nrm_2.pdf`) could not be read, so the numbering and titles are not
+/// checked against it. Confirm them against the RICS document before relying on them
+/// for a client deliverable. The wiki also states that NRM2 is strictly a set of
+/// measurement rules rather than a classification, so these codes index the rules,
+/// and they are not an element classification.
+pub mod nrm2 {
+    /// (work section number, title) pairs, in section order.
+    pub const WORK_SECTIONS: &[(u8, &str)] = &[
+        (1, "Preliminaries"),
+        (2, "Off-site manufactured materials, components and buildings"),
+        (3, "Demolitions"),
+        (4, "Alterations, repairs and conservation"),
+        (5, "Excavating and filling"),
+        (6, "Ground remediation and soil stabilisation"),
+        (7, "Piling"),
+        (8, "Underpinning"),
+        (9, "Diaphragm walls and embedded retaining walls"),
+        (10, "Crib walls, gabions and reinforced earth"),
+        (11, "In-situ concrete works"),
+        (12, "Precast/composite concrete"),
+        (13, "Precast concrete"),
+        (14, "Masonry"),
+        (15, "Structural metalwork"),
+        (16, "Carpentry"),
+        (17, "Sheet roof coverings"),
+        (18, "Tile and slate roof and wall coverings"),
+        (19, "Waterproofing"),
+        (20, "Proprietary linings and partitions"),
+        (21, "Cladding and covering"),
+        (22, "General joinery"),
+        (23, "Windows, screens and lights"),
+        (24, "Doors, shutters and hatches"),
+        (25, "Stairs, walkways and balustrades"),
+        (26, "Metalwork"),
+        (27, "Glazing"),
+        (28, "Floor, wall, ceiling and roof finishings"),
+        (29, "Decoration"),
+        (30, "Suspended ceilings"),
+        (31, "Insulation, fire stopping and fire protection"),
+        (32, "Furniture, fittings and equipment"),
+        (33, "Drainage above ground"),
+        (34, "Drainage below ground"),
+        (35, "Site works"),
+        (36, "Fencing"),
+        (37, "Soft landscaping"),
+        (38, "Mechanical services"),
+        (39, "Electrical services"),
+        (40, "Transportation"),
+        (41, "Builder's work in connection with mechanical, electrical and transportation installations"),
+    ];
+
+    /// Look up a work section's title by its number.
+    pub fn title_for(number: u8) -> Option<&'static str> {
+        WORK_SECTIONS
+            .iter()
+            .find(|(n, _)| *n == number)
+            .map(|(_, t)| *t)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn forty_one_sections_numbered_one_to_forty_one_in_order() {
+            assert_eq!(WORK_SECTIONS.len(), 41);
+            for (i, (n, _)) in WORK_SECTIONS.iter().enumerate() {
+                assert_eq!(usize::from(*n), i + 1);
+            }
+        }
+
+        #[test]
+        fn titles_are_looked_up_by_number() {
+            assert_eq!(title_for(14), Some("Masonry"));
+            assert_eq!(title_for(0), None);
+            assert_eq!(title_for(42), None);
+        }
+    }
+}
+
 /// Maps a project's own category labels to an external classification.
 ///
 /// Example: a project may call a category `foundation-slab` and map it to

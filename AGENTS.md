@@ -9,7 +9,8 @@
 cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
-cargo deny check                                 # or: cargo deny check --all-features
+cargo deny check
+bash scripts/check.sh                            # all of the above, in order, with CI's flags (--quick skips doc/deny/wasm/golden)
 cargo doc --workspace --no-deps --open
 cargo run -p tpt -- estimate test-data/golden/sample-model.json --cost-db test-data/golden/rates.csv --output estimate.xlsx
 cargo build -p tpt-c-wasm --target wasm32-unknown-unknown              # with js glue
@@ -20,7 +21,7 @@ Order when fixing CI: `fmt -> clippy -> test -> deny`.
 
 ## Workspace boundaries
 - Root is a virtual manifest (`resolver = "2"`).
-- `crates/` holds `tpt-c-*` libraries (50 crates, all with README/CHANGELOG/categories/keywords); `examples/` holds runnable binaries and the `tpt` CLI; `cookbook/` holds markdown recipes (not workspace members).
+- `crates/` holds `tpt-c-*` libraries (51 crates, all with README/CHANGELOG/categories/keywords); `examples/` holds runnable binaries and the `tpt` CLI; `cookbook/` holds markdown recipes (not workspace members).
 - **Every** `crates/*` directory is listed in `Cargo.toml` `members`; `scripts/check-workspace-members.sh` (run in CI) fails if the lists drift.
 - `tpt-c-change` exists on disk (change orders, revision diffs, registers).
 

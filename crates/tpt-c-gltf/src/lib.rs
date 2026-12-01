@@ -20,6 +20,8 @@ use tpt_c_model::{Element, Project};
 const CT_FLOAT: u32 = 5126;
 /// glTF component type: 5123 = UNSIGNED_SHORT.
 const CT_USHORT: u32 = 5123;
+/// glTF `UNSIGNED_INT` component type, used for mesh indices.
+const CT_UINT: u32 = 5125;
 /// glTF buffer view target: ARRAY_BUFFER (vertices).
 const TARGET_ARRAY: u32 = 34962;
 /// glTF buffer view target: ELEMENT_ARRAY_BUFFER (indices).
@@ -340,6 +342,12 @@ pub enum GltfError {
     /// The document could not be serialized to JSON.
     #[error("glTF JSON serialization failed: {0}")]
     Json(#[from] serde_json::Error),
+    /// A triangle index points past the mesh's positions.
+    #[error("triangle index out of range in mesh `{mesh}`")]
+    IndexOutOfRange {
+        /// Name of the mesh item.
+        mesh: String,
+    },
 }
 
 fn ensure_finite(values: &[f64], field: &'static str) -> Result<(), GltfError> {
@@ -386,6 +394,150 @@ impl GltfDocument {
         self.validate()?;
         Ok(serde_json::to_string_pretty(self)?)
     }
+}
+
+/// One element's triangle mesh, for [`export_meshes`].
+#[derive(Clone, Copy, Debug)]
+pub struct MeshItem<'a> {
+    /// Node name (for example the element name).
+    pub name: &'a str,
+    /// Element category, written to the node's `extras`.
+    pub category: &'a str,
+    /// Vertex positions in metres.
+    pub positions: &'a [[f64; 3]],
+    /// Triangles, each three indices into `positions`.
+    pub triangles: &'a [[u32; 3]],
+}
+
+/// Exports real triangle meshes to a glTF scene, one node per item, with a shared
+/// embedded buffer. Unlike [`export`], which places unit-cube placeholders, this writes
+/// the geometry itself. Positions are written as `f32`, which is what glTF stores.
+///
+/// # Errors
+///
+/// Returns [`GltfError::NonFinite`] for a NaN or infinite position, and
+/// [`GltfError::IndexOutOfRange`] for a triangle index past the item's positions.
+pub fn export_meshes(items: &[MeshItem<'_>]) -> Result<GltfDocument, GltfError> {
+    let mut bytes: Vec<u8> = Vec::new();
+    let mut buffer_views = Vec::new();
+    let mut accessors = Vec::new();
+    let mut meshes = Vec::new();
+    let mut nodes = Vec::new();
+
+    for item in items {
+        for p in item.positions {
+            ensure_finite(p, "positions")?;
+        }
+        if item
+            .triangles
+            .iter()
+            .flatten()
+            .any(|&i| i as usize >= item.positions.len())
+        {
+            return Err(GltfError::IndexOutOfRange {
+                mesh: item.name.to_string(),
+            });
+        }
+
+        let pos_offset = bytes.len();
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        for p in item.positions {
+            for k in 0..3 {
+                let v = p[k] as f32;
+                bytes.extend_from_slice(&v.to_le_bytes());
+                min[k] = min[k].min(f64::from(v));
+                max[k] = max[k].max(f64::from(v));
+            }
+        }
+        let pos_len = bytes.len() - pos_offset;
+
+        let idx_offset = bytes.len();
+        for t in item.triangles {
+            for i in t {
+                bytes.extend_from_slice(&i.to_le_bytes());
+            }
+        }
+        let idx_len = bytes.len() - idx_offset;
+
+        let pos_view = buffer_views.len();
+        buffer_views.push(BufferView {
+            buffer: 0,
+            byte_offset: pos_offset,
+            byte_length: pos_len,
+            target: TARGET_ARRAY,
+        });
+        let idx_view = buffer_views.len();
+        buffer_views.push(BufferView {
+            buffer: 0,
+            byte_offset: idx_offset,
+            byte_length: idx_len,
+            target: TARGET_ELEMENT,
+        });
+
+        let pos_acc = accessors.len();
+        // An empty mesh has no bounds to report, so its accessor omits them.
+        let has_bounds = !item.positions.is_empty();
+        accessors.push(Accessor {
+            buffer_view: pos_view,
+            component_type: CT_FLOAT,
+            count: item.positions.len(),
+            ty: "VEC3".to_string(),
+            min: has_bounds.then(|| min.to_vec()),
+            max: has_bounds.then(|| max.to_vec()),
+        });
+        let idx_acc = accessors.len();
+        accessors.push(Accessor {
+            buffer_view: idx_view,
+            component_type: CT_UINT,
+            count: item.triangles.len() * 3,
+            ty: "SCALAR".to_string(),
+            min: None,
+            max: None,
+        });
+
+        let mesh_index = meshes.len();
+        meshes.push(Mesh {
+            primitives: vec![Primitive {
+                attributes: {
+                    let mut m = HashMap::new();
+                    m.insert("POSITION".to_string(), pos_acc);
+                    m
+                },
+                indices: idx_acc,
+                extras: json!({ "kind": "triangles" }),
+            }],
+        });
+        nodes.push(Node {
+            name: item.name.to_string(),
+            mesh: mesh_index,
+            scale: None,
+            translation: None,
+            extras: json!({ "category": item.category }),
+        });
+    }
+
+    let buffer_uri = format!(
+        "data:application/octet-stream;base64,{}",
+        base64_encode(&bytes)
+    );
+    let node_ids: Vec<usize> = (0..nodes.len()).collect();
+    Ok(GltfDocument {
+        asset: Asset {
+            version: "2.0".to_string(),
+            generator: "tpt-c-gltf".to_string(),
+        },
+        scene: 0,
+        scenes: vec![Scene { nodes: node_ids }],
+        nodes,
+        meshes,
+        accessors,
+        buffer_views,
+        buffers: vec![Buffer {
+            byte_length: bytes.len(),
+            uri: buffer_uri,
+        }],
+    })
 }
 
 #[cfg(test)]

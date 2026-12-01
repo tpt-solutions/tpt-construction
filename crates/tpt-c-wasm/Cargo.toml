@@ -15,7 +15,7 @@ workspace = true
 
 [features]
 default = ["js"]
-js = ["wasm-bindgen", "serde-wasm-bindgen", "web-sys"]
+js = ["wasm-bindgen", "serde-wasm-bindgen"]
 
 [dependencies]
 serde.workspace = true
@@ -37,7 +37,6 @@ serde_json.workspace = true
 # without any wasm target. Enable `wasm-bindgen` only when building for web.
 wasm-bindgen = { version = "0.2", optional = true }
 serde-wasm-bindgen = { version = "0.6", optional = true }
-web-sys = { version = "0.3", optional = true, features = ["console"] }
 
 [dev-dependencies]
 tpt-c-ids.workspace = true
