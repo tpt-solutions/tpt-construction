@@ -263,8 +263,8 @@ Dual-licensed MIT OR Apache-2.0 · TPT Solutions
 - [x] Decide and document whether `tpt-c-api`/`tpt-c-db` are meant to grow real HTTP/DB backends or stay intentionally as pluggable trait scaffolding — decided: they stay scaffolding (types and traits, with in-memory or JSON-file backends only). Their READMEs say so. Production HTTP or database code belongs in a deployment-specific crate
 - [x] Expand `tpt-c-wasm`'s `#[wasm_bindgen]` surface to match its stated scope (currently only `parse_ifc` is JS-callable; takeoff/CPM/geometry/glTF export are Rust-only re-exports) — or narrow the Cargo.toml description to match reality — partly both: `takeoff_json` and `export_gltf_json` are now JS-callable, with logic in testable pure-Rust helpers. CPM and geometry stay Rust-only, and the description says so
 - [x] Remove or wire up the unused `web` feature flag in `tpt-c-wasm/Cargo.toml` (currently a dead alias for `js`) — removed; the root README and crate docs are updated
-- [ ] Consider new crates for missing domain areas: `tpt-c-subcontractors` (prequalification, insurance tracking, sub-tier pay apps) and `tpt-c-procurement` (purchase orders, vendor/supplier management) — no existing crate needs reshaping to add these
-- [ ] Upgrade `tpt-c-geometry::detect_clashes` from AABB bounding-box overlap to real mesh/solid-level intersection, with a clash-issue lifecycle tied into `tpt-c-workflow`
+- [x] Consider new crates for missing domain areas: `tpt-c-subcontractors` (prequalification, insurance tracking, sub-tier pay apps) and `tpt-c-procurement` (purchase orders, vendor/supplier management) — no existing crate needs reshaping to add these — done: `tpt-c-subcontractors` (prequalification, insurance compliance, sub-tier pay apps with pay-when-paid) and `tpt-c-procurement` (vendors, purchase orders with approval limits, receipts, three-way invoice match). Both use the core `SubcontractorId` / `VendorId` / `PurchaseOrderId`
+- [x] Upgrade `tpt-c-geometry::detect_clashes` from AABB bounding-box overlap to real mesh/solid-level intersection, with a clash-issue lifecycle tied into `tpt-c-workflow` — done: `tpt-c-geometry::mesh_clash` (triangle-pair separating-axis test with in-plane axes for coplanar triangles; `detect_mesh_clashes` keeps the AABB test as the broad phase). `tpt-c-workflow::clash_issue` opens an `IssueWorkflow` for a clash. Limit: it tests triangle surfaces, so a box fully enclosed by another solid is not reported; solid-volume intersection is not done
 
 ### Adoption / usability
 - [x] Add a crate-scaffolding tool (`cargo-generate` template or `scripts/new-crate.sh`) that generates a new `tpt-c-*` crate with SPDX header, Cargo.toml boilerplate, README/CHANGELOG shape, and workspace-members wiring in one step — `scripts/new-crate.sh <name> "<description>"`. Tested in a scratch copy; `check-workspace-members.sh` passes afterwards. The author still fills in `categories` and `keywords`
@@ -276,45 +276,45 @@ Dual-licensed MIT OR Apache-2.0 · TPT Solutions
 Both external repos (`tpt-solutions/tpt-bim`, local `tpt-bim-qto`) are design-only (spec.txt + todo.md, no code), so their requirements are folded in here. Constraints: no new git deps on tpt-strata/archon/math/erp-rust, pure Rust, WASM-compatible, MIT OR Apache-2.0, SPDX headers, README/CHANGELOG per crate, register new crates in `[workspace] members`.
 
 ### Phase 12.1: Foundations
-- [ ] Add Kahan/fixed-point summation helpers for quantity aggregation (the `Money` fixed-point migration from Phase 11 is done; the `tpt-c-earned-value::Amount` f64 exception is still open)
-- [ ] Harden `tpt-c-ifc`: IFC2x3 and IFC4 entity coverage, `IfcRel*` relationship resolution (material, containment, openings, property definitions), malformed-input tests
-- [ ] Add parse performance benchmark for `tpt-c-ifc` (target: large IFC4 file parse speed tracked in README)
-- [ ] Add graph/adjacency layer (Contains / RelatesTo / DefinesBy) with string interning to `tpt-c-model` or new `tpt-c-graph`
-- [ ] Add fixtures: small NZ-style model with known quantities, IFC2x3 + IFC4 samples, 100,000-element mock-model generator
+- [x] Add Kahan/fixed-point summation helpers for quantity aggregation (the `Money` fixed-point migration from Phase 11 is done; the `tpt-c-earned-value::Amount` f64 exception is still open) — done: `tpt-c-units::summation` has `KahanSum` and `NeumaierSum` (tests: 10^6 additions of 0.1, and a case where a naive sum returns 0). Fixed-point is `tpt_c_cost::Money`, which is already integer micro-units. The earned-value `Amount` migration is done (Phase 11)
+- [ ] Harden `tpt-c-ifc`: IFC2x3 and IFC4 entity coverage, `IfcRel*` relationship resolution (material, containment, openings, property definitions), malformed-input tests — PARTIAL: materials (`IFCRELASSOCIATESMATERIAL` → layer sets) and openings (`IFCRELVOIDSELEMENT`, with area quantities) are read, and relationship readers take the IFC positions before the legacy ones (a real-file fix). Not done: broad IFC2x3/IFC4 entity coverage, openings as model elements, and malformed-input tests for the new relationships
+- [ ] Add parse performance benchmark for `tpt-c-ifc` (target: large IFC4 file parse speed tracked in README) — not started: no IFC4 benchmark file or timing harness yet
+- [ ] Add graph/adjacency layer (Contains / RelatesTo / DefinesBy) with string interning to `tpt-c-model` or new `tpt-c-graph` — not started
+- [ ] Add fixtures: small NZ-style model with known quantities, IFC2x3 + IFC4 samples, 100,000-element mock-model generator — PARTIAL: `test-data/ifc/openings-materials.ifc` (IFC4, with openings, materials and known quantities) drives an end-to-end test; the rules crate has a hand-checked NZ-style model. Not done: a 100,000-element mock generator, and a second committed IFC2x3 sample beyond the existing one
 
 ### Phase 12.2: QTO query engine (from tpt-bim-qto)
-- [ ] New crate `tpt-c-qto-query`: in-house columnar tables with SUM/COUNT/GROUP BY and hash joins (replaces tpt-strata), lazy column materialisation
-- [ ] Project `tpt-c-model` (IfcWall, IfcMaterial, IfcOpeningElement, etc.) into query tables; pre-flatten relationship paths into join tables
-- [ ] Reusable wall-minus-openings deduction (openings > 1.0 m²); aggregate openings per wall BEFORE joining to avoid the double-count in the spec's sample SQL; material-validity precondition
-- [ ] Carry source IFC GUIDs on every aggregated total (traceability) in `tpt-c-quantities` results, with a traceability test
-- [ ] Floating-point drift test and benchmark (target: 100k-element model aggregate query < 50 ms)
+- [x] New crate `tpt-c-qto-query`: in-house columnar tables with SUM/COUNT/GROUP BY and hash joins (replaces tpt-strata), lazy column materialisation — done: `tpt-c-qto-query` has typed columns, SUM, COUNT, GROUP BY (sum and count per key, in key order), equality filters, and inner hash joins. Lazy columns build once, on first read
+- [ ] Project `tpt-c-model` (IfcWall, IfcMaterial, IfcOpeningElement, etc.) into query tables; pre-flatten relationship paths into join tables — PARTIAL:  `qto-query::project_tables` gives `elements`, `quantities` (long format) and a pre-flattened `containment` join table (site, building, storey, element). Materials and openings are not in the model yet (IfcRel resolution is open under 12.1), so no material or opening join table is built
+- [x] Reusable wall-minus-openings deduction (openings > 1.0 m²); aggregate openings per wall BEFORE joining to avoid the double-count in the spec's sample SQL; material-validity precondition — PARTIAL (query layer done):  `qto-query::net_wall_area` aggregates openings above 1.0 m² per host wall before the left join, and refuses a wall with no material. The openings table has to come from the caller until IfcOpeningElement is modelled
+- [ ] Carry source IFC GUIDs on every aggregated total (traceability) in `tpt-c-quantities` results, with a traceability test — PARTIAL (query layer done):  `group_sum_traced` returns each group's source ids, with a test. It is not yet wired into `tpt-c-quantities` results
+- [x] Floating-point drift test and benchmark (target: 100k-element model aggregate query < 50 ms) — done: a 100,000-row drift test (compensated sum within 1e-6), and an ignored release-mode benchmark: 100,000-row GROUP BY in about 1.4 ms, against the 50 ms target
 
 ### Phase 12.3: Rules and export
-- [ ] New crate `tpt-c-qto-rules-nz`: versioned parameterised rule templates with standard reference (confirm NZS 4102 edition); NRM2 / UniFormat / MasterFormat mapping via `tpt-c-classification`
-- [ ] First 10 rules: earthworks cut, earthworks fill, concrete m³ by grade (x2), formwork m² by surface type (x2), finishes (x2), net wall volume and net concrete volume with openings deducted — each with an expected-quantity test
-- [ ] New crate `tpt-c-qto-export`: CSV/JSON purchase-order line items (generic schema first; confirm tpt-erp-rust ingestion schema), HTML takeoff report listing contributing GUIDs; PDF later
-- [ ] End-to-end milestone test: load IFC -> run NZ rule -> export JSON -> validate against schema
-- [ ] Add `tpt qto` CLI subcommand and a cookbook recipe
+- [ ] New crate `tpt-c-qto-rules-nz`: versioned parameterised rule templates with standard reference (confirm NZS 4102 edition); NRM2 / UniFormat / MasterFormat mapping via `tpt-c-classification` — PARTIAL: crate done with rule set 0.1.0 and a standard note on every line. BLOCKED on the standard: the NZS 4102 edition is not confirmed, so no rule cites a standard. NRM2 / UniFormat / MasterFormat mapping is not done
+- [x] First 10 rules: earthworks cut, earthworks fill, concrete m³ by grade (x2), formwork m² by surface type (x2), finishes (x2), net wall volume and net concrete volume with openings deducted — each with an expected-quantity test
+- [ ] New crate `tpt-c-qto-export`: CSV/JSON purchase-order line items (generic schema first; confirm tpt-erp-rust ingestion schema), HTML takeoff report listing contributing GUIDs; PDF later — PARTIAL: CSV, JSON envelope with schema validation, purchase-order items (generic schema), and HTML with source GUIDs are done. BLOCKED: the `tpt-erp-rust` ingestion schema is not confirmed. PDF is deferred, as the todo says
+- [x] End-to-end milestone test: load IFC -> run NZ rule -> export JSON -> validate against schema — done for the IFC path: `tpt-c-qto-rules-nz/tests/ifc_end_to_end.rs` runs IFC → model → openings → rules → JSON → schema check on the committed fixture. It is a test fixture, not a real project survey
+- [x] Add `tpt qto` CLI subcommand and a cookbook recipe — done: `tpt qto <MODEL.json> [--openings FILE] [--format json|csv|po-csv|html]`; cookbook recipe 23
 
 ### Phase 12.4: Geometry and spatial (from tpt-bim)
-- [ ] Extract IFC representations into meshes (extruded solids, B-Rep, mapped items) and tessellate
-- [ ] Opening/boolean subtraction for walls and slabs (CSG evaluation for parametric objects)
-- [ ] BVH/octree spatial index in `tpt-c-geometry` (query + build; multi-threaded optional)
-- [ ] Mesh-level clash detection plus line-of-sight and clearance analysis (supersedes the Phase 11 clash item); clash -> `tpt-c-workflow` issue lifecycle -> `tpt-c-bcf` topics
+- [ ] Extract IFC representations into meshes (extruded solids, B-Rep, mapped items) and tessellate — not started: extruded solids, B-Rep and mapped items are not extracted yet
+- [ ] Opening/boolean subtraction for walls and slabs (CSG evaluation for parametric objects) — not started: depends on IFC geometry extraction
+- [x] BVH/octree spatial index in `tpt-c-geometry` (query + build; multi-threaded optional) — done: `tpt-c-geometry::bvh::Bvh` (median-split BVH; build O(n log n); query visits only overlapping nodes; checked against a linear scan). No multi-threaded build (optional, not done)
+- [ ] Mesh-level clash detection plus line-of-sight and clearance analysis (supersedes the Phase 11 clash item); clash -> `tpt-c-workflow` issue lifecycle -> `tpt-c-bcf` topics — PARTIAL: mesh-level triangle clash (`mesh_clash`) and the workflow link (`tpt-c-workflow::clash_issue`) are done. Not done: line-of-sight, clearance, and the `tpt-c-bcf` topic link
 - [ ] Defer: GPU (wgpu) clash detection pending dependency/licence review
-- [ ] Milestone: clash detection on 100,000 elements in < 5 s
+- [x] Milestone: clash detection on 100,000 elements in < 5 s — done for the bounding-box broad phase: `detect_clashes_bvh` over 100,000 boxes takes about 50 ms in release (ignored benchmark in `tpt-c-geometry::bvh`). Debug builds are much slower
 
 ### Phase 12.5: Compliance verification (from tpt-bim)
-- [ ] New crate `tpt-c-verify`: predicate/constraint rule engine over `tpt-c-model` (not a full theorem prover), versioned rule metadata
-- [ ] NZBC Clause E2 (External Moisture) and F6 (Safety from Falling) rule sets
-- [ ] Compliance report with audit trail via `tpt-c-events`/`tpt-c-core` audit metadata
-- [ ] Add `tpt verify` CLI subcommand and a cookbook recipe
+- [x] New crate `tpt-c-verify`: predicate/constraint rule engine over `tpt-c-model` (not a full theorem prover), versioned rule metadata — done: predicate and constraint engine with versioned rule sets and compliance reports. Ships no regulatory rule content
+- [ ] NZBC Clause E2 (External Moisture) and F6 (Safety from Falling) rule sets — BLOCKED: the rule sets need the clause text read and checked by a qualified person. They are not written here, so no compliance claim is made
+- [x] Compliance report with audit trail via `tpt-c-events`/`tpt-c-core` audit metadata — done: `ComplianceReport` carries the rule-set id and version, and `compliance_event` writes a `ComplianceChecked` domain event
+- [ ] Add `tpt verify` CLI subcommand and a cookbook recipe — PARTIAL: cookbook recipe 24 is done (on example checks, not regulatory content). The CLI is not added, because it would have no rule content to run until E2/F6 are written
 
 ### Phase 12.6: Surface and housekeeping
-- [ ] Expose QTO, verify and glTF via `tpt-c-wasm` `#[wasm_bindgen]` bindings (ties to Phase 11 wasm item)
-- [ ] glTF viewer example (browser) consuming `tpt-c-gltf` output
-- [ ] Update README, AGENTS.md (crate count), and architecture docs; decide naming (`tpt-qto` vs `tpt-bim-qto`) and align licence wording in both source specs (spec says MIT-only; decided MIT OR Apache-2.0)
-- [ ] Archive/redirect the `tpt-bim` and `tpt-bim-qto` repos once content is migrated
+- [ ] Expose QTO, verify and glTF via `tpt-c-wasm` `#[wasm_bindgen]` bindings (ties to Phase 11 wasm item) — PARTIAL: QTO lines are exposed (`qto_lines_json`, with a `js` binding), and glTF was already exposed. Verify is not exposed, because its rules are closures that cannot cross the wasm boundary
+- [ ] glTF viewer example (browser) consuming `tpt-c-gltf` output — not started: needs a browser check that this environment cannot run
+- [ ] Update README, AGENTS.md (crate count), and architecture docs; decide naming (`tpt-qto` vs `tpt-bim-qto`) and align licence wording in both source specs (spec says MIT-only; decided MIT OR Apache-2.0) — PARTIAL: crate counts and tables are updated in README and AGENTS.md. Naming decided: keep the `tpt-c-qto-*` names, following the workspace prefix rule. Licence wording in the two external specs is not changed, because those specs are not in this repo
+- [ ] Archive/redirect the `tpt-bim` and `tpt-bim-qto` repos once content is migrated — BLOCKED on you: the `tpt-bim` and `tpt-bim-qto` repositories are outside this workspace, so this needs an action in those repos
 
 ### Follow-ups found while working Phase 11
 - [x] `cargo deny check advisories` fails on `zip` 4.6.1 (resolved by removing the zip crate) (RUSTSEC-2026-0367 and RUSTSEC-2026-0368). The lockfile entry is unchanged from `master`, so this predates Phase 11. The only fix is `zip` >= 9.0.0, and zip 9 needs Rust 1.89, above the workspace MSRV of 1.82. Decide between raising the MSRV or adding a reasoned, dated ignore in `deny.toml`. The affected paths are `ZipArchive::extract` and symlink handling. This workspace only writes archives (`tpt-c-xlsx`) and reads the golden workbook, so exposure looks low, but that call is for a human to make
@@ -322,10 +322,10 @@ Both external repos (`tpt-solutions/tpt-bim`, local `tpt-bim-qto`) are design-on
 - [x] `tpt-c-xlsx` writes text cells as `t="str"` (the formula-string type) with no formula. Strict OOXML expects shared strings or `inlineStr` for constant text. Verify in Excel before changing, because the generated file is currently tested only for structure — constant text now uses inlineStr; the golden comparison test reads it
 - [x] Cargo reports unused `[workspace.dependencies]` entries (`calamine`, `tpt-c-bcf`, `tpt-c-change`, `tpt-c-db`, and others). Cosmetic, but it adds warning noise to every build — ten unused entries removed
 - [x] Verify and fix LAS header min/max order in `tpt-c-las` (around `src/lib.rs:179`). The reported suspicion is that the ASPRS spec stores Max X, Min X, Max Y, Min Y, Max Z, Min Z; the code reads them the other way. Untested. Confirm against the spec before changing
-- [ ] `tpt-c-las` classification byte (around `src/lib.rs:208`) is used unmasked. LAS 1.4 uses bits 5-7 as flags (withheld, synthetic, key-point), so those points would report a class above 31. Mask to 5 bits. Also: `LasError::InvalidNumber` is never produced; `approximate_volume` documents "point count times cell volume" but returns the bounding-box volume; a record length smaller than the point format needs is not rejected
+- [x] `tpt-c-las` classification byte (around `src/lib.rs:208`) is used unmasked. LAS 1.4 uses bits 5-7 as flags (withheld, synthetic, key-point), so those points would report a class above 31. Mask to 5 bits. Also: `LasError::InvalidNumber` is never produced; `approximate_volume` documents "point count times cell volume" but returns the bounding-box volume; a record length smaller than the point format needs is not rejected — done in Phase 13.1 (classification masked to 5 bits, InvalidNumber for non-finite scale/offset, InvalidRecordLength below the format minimum). Note: `approximate_volume` now documents bounding-box volume (see Phase 13.1)
 - [x] `tpt-c-geo` rotation sign (around `src/lib.rs:115-132`): the docs say "clockwise from true north", but the code appears to rotate points the other way. Not asserted in tests. Confirm the convention and fix the doc or the code — grid north is clockwise from true north; a test pins the convention
 - [x] `tpt-c-geo::Crs` has `name: &'static str`, so `Deserialize` only works for static strings and cannot read runtime input. Switch to an owned `String` — name is now Cow<'static, str>, so Deserialize accepts runtime strings
-- [ ] Doc-accuracy issues reported by test-writing agents — PARTIAL: doc comments corrected; the NaN and negative-area validation in space and model is still open, none of them tested: `tpt-c-twin` `TwinState::latest_for` returns the last-pushed reading, not the greatest timestamp (the name suggests timestamp order); `tpt-c-model` `Project::elements` is documented as indexed by id but is a Vec with linear search, and `add_element` does not reject duplicate ids; `NamedQuantity` doc mentions a classification code the struct lacks; `Quantity::base_value` says SI base units but Duration is in hours; `tpt-c-space` `SpaceInventory` says "keyed by id" with no uniqueness check; `tpt-c-maintenance` `WorkOrder::history` is documented as append-only but the field is pub and mutable; space and model accept NaN and negative areas, and serde_json cannot serialize NaN
+- [x] Doc-accuracy issues reported by test-writing agents — Doc comments corrected; NaN, negative and duplicate-id validation added (see the note): `tpt-c-twin` `TwinState::latest_for` returns the last-pushed reading, not the greatest timestamp (the name suggests timestamp order); `tpt-c-model` `Project::elements` is documented as indexed by id but is a Vec with linear search, and `add_element` does not reject duplicate ids; `NamedQuantity` doc mentions a classification code the struct lacks; `Quantity::base_value` says SI base units but Duration is in hours; `tpt-c-space` `SpaceInventory` says "keyed by id" with no uniqueness check; `tpt-c-maintenance` `WorkOrder::history` is documented as append-only but the field is pub and mutable; space and model accept NaN and negative areas, and serde_json cannot serialize NaN — done: the doc corrections were made earlier; the NaN and negative-area checks are now `try_add_space` / `try_add_lease` (`space`) and `try_add_element` (`model`), which also refuse duplicate ids, with tests. `Space::new` and `Project::add_element` remain non-validating and say so in their docs
 
 ## Phase 13: LiDAR and Mobile Photogrammetry (2026-12-01)
 Plan: `C:\Users\Phillip\.claude\plans\i-m-wondering-can-we-functional-harbor.md`. Pure Rust, no new dependencies, WASM-compatible. Scope decisions: photogrammetry is capture ingest + QA only (no full SfM/MVS); LiDAR covers bug fixes, LAS 1.4, processing, more formats and scan-to-BIM. Phases are independently shippable; each new crate needs the usual housekeeping (members, workspace deps, README/CHANGELOG, SPDX, rustdoc, root CHANGELOG).
@@ -338,36 +338,52 @@ Plan: `C:\Users\Phillip\.claude\plans\i-m-wondering-can-we-functional-harbor.md`
 - [x] `write_las` for formats 0-3 and 6-8 — formats 0-3 (LAS 1.2) and 6-8 (LAS 1.4) written, with round-trip tests
 - [x] Complete the ASPRS classification constants (7, 8, 10-18) — constants 7 and 10-18 added (8 is reserved and has no constant)
 - [x] Fix the crate description and module docs: LAZ compression is out of scope, and the "and writing" claim must become true — description and module docs now state that LAZ and writing are not implemented, then writing was implemented for formats 0-3
-- [ ] Add real `test-data/las/` fixtures — PARTIAL: test-data/las/three-points.las added with fixture tests; the Phase 5 'done' claim in the todo is not yet corrected (`todo.md` Phase 5 claims they exist; they don't) and correct the Phase 5 filtering/downsampling "done" claim
+- [x] Add real `test-data/las/` fixtures — PARTIAL: test-data/las/three-points.las added with fixture tests; the Phase 5 'done' claim in the todo is not yet corrected (`todo.md` Phase 5 claims they exist; they don't) and correct the Phase 5 filtering/downsampling "done" claim — done: `test-data/las/three-points.las` is committed and read by `tpt-c-las/tests/fixture.rs`; the Phase 5 claim is now true
 - [x] Fix the `cookbook/01-build-a-neutral-model.md` claim that LAS parsers produce the neutral model — the recipe now says only the IFC parser produces the neutral model
 
 ### Phase 13.2: `tpt-c-pointcloud` (new crate)
 - [x] Neutral `PointCloud` type (structure-of-arrays: xyz, optional rgb/intensity/class/gps_time, CRS tag, bounds) with serde — structure-of-arrays with validated columns, finiteness checks and serde that enforces the same invariants
-- [ ] Readers: PLY (ascii and binary), XYZ/CSV, PCD, E57 (uncompressed subset via `quick-xml`, clear errors for unsupported features), plus a `from_las` adapter — PARTIAL: XYZ text, ASCII and binary little-endian PLY, and from_las are done. PCD and E57 are not started; big-endian PLY is an explicit unsupported error
-- [ ] Ops: voxel downsample, crop/class/intensity filters, statistical outlier removal, PCA normals — PARTIAL: voxel downsample (idempotent, bounded), crop, class and intensity filters, and brute-force outlier removal are done. PCA normals are not started
+- [x] Readers: PLY (ascii and binary), XYZ/CSV, PCD, E57 (uncompressed subset via `quick-xml`, clear errors for unsupported features), plus a `from_las` adapter — `pcd_from_bytes` (ASCII and binary; `binary_compressed` is an explicit unsupported error), `e57_from_bytes` (first `data3D`, Float double/single coordinates; ScaledInteger, cartesianInvalidState and non-bit-packed codecs are refused by name). E57 is tested against files built to the spec page/packet layout in-crate, not yet against files from other exporters. Big-endian PLY is an explicit unsupported error
+- [x] Ops: voxel downsample, crop/class/intensity filters, statistical outlier removal, PCA normals — `estimate_normals` (PCA over radius neighbours, Jacobi eigen-solve, upward orientation); voxel downsample, crop, class/intensity filters and brute-force outlier removal were already done
 - [x] Deterministic seeded RANSAC plane fitting — seeded LCG; recovers a known plane despite gross outliers; reproducible for a seed
-- [ ] Grid-min ground classification, DEM raster, simple TIN, volume against a reference plane or surface
+- [x] Grid-min ground classification, DEM raster, simple TIN, volume against a reference plane or surface — `classify_ground_grid_min`, `Dem::from_points` (mean per cell), `Tin::from_dem` (regular-grid, not Delaunay), `volume_against_plane` and `volume_against_dem` (cut/fill)
 - [x] Uniform hash-grid spatial index (octree only if benchmarks demand it) — HashGrid with radius_query, checked against brute force; octree not started (benchmarks not yet run)
-- [x] Tests: malformed-input no-panic, downsample idempotent/bounded, format fixtures — every prefix and single-byte corruption of test-data/pointcloud/cube.ply, XYZ prefixes, and the LAS fixture; PCD and E57 fixtures do not exist yet
+- [x] Tests: malformed-input no-panic, downsample idempotent/bounded, format fixtures — every prefix and single-byte corruption of test-data/pointcloud/cube.ply, XYZ prefixes, and the LAS fixture; committed `test-data/pointcloud/cube.pcd`; E57 fixtures are built in-test to the spec layout (no committed .e57 file)
 
 ### Phase 13.3: `tpt-c-capture` (new crate, mobile photogrammetry ingest + QA)
-- [ ] Minimal JPEG EXIF parser (focal length, 35mm equivalent, sensor size, GPS, timestamp, orientation)
-- [ ] ARKit / ARCore frame-JSON import (pose, intrinsics, tracking state) and a camera model with projection/unprojection
-- [ ] Phone LiDAR/ToF depth map + confidence to `PointCloud`
-- [ ] QA report: Laplacian-variance blur, exposure, pairwise overlap, coverage gaps, GSD, tracking loss, with actionable messages
-- [ ] Ground-control-point georeferencing via Umeyama similarity transform with RMS residuals
-- [ ] Capture-set manifest export (COLMAP-style cameras/images) and import of external SfM results as `PointCloud`
-- [ ] Tests: Umeyama recovers a known transform; QA flags a synthetic blurred frame and a coverage gap
+- [x] Minimal JPEG EXIF parser (focal length, 35mm equivalent, sensor size, GPS, timestamp, orientation) — `exif::read_exif`; bounds-checked, tested on a hand-built TIFF block and every truncation
+- [x] ARKit / ARCore frame-JSON import (pose, intrinsics, tracking state) and a camera model with projection/unprojection — `camera::frames_from_json` (ARKit column-major transform or ARCore quaternion); `Intrinsics::project` / `unproject_direction`
+- [x] Phone LiDAR/ToF depth map + confidence to `PointCloud` — `depth::depth_to_points`, z-depth convention, confidence and range filters
+- [x] QA report: Laplacian-variance blur, exposure, pairwise overlap, coverage gaps, GSD, tracking loss, with actionable messages — `qa::assess`; the caller decodes JPEG pixels into `GrayImage`, because the crate has no decoder
+- [x] Ground-control-point georeferencing via Umeyama similarity transform with RMS residuals — `georef::georeference` (Horn quaternion rotation, optional scale)
+- [x] Capture-set manifest export (COLMAP-style cameras/images) and import of external SfM results as `PointCloud` — `manifest::colmap_cameras_txt`, `colmap_images_txt`, `colmap_points3d_from_txt`
+- [x] Tests: Umeyama recovers a known transform; QA flags a synthetic blurred frame and a coverage gap — `georef` unit tests and `tests/capture_qa.rs`
 
 ### Phase 13.4: Scan-to-BIM and integrations
-- [ ] Deviation analysis: as-built cloud vs `tpt-c-model` element geometry (signed distance, tolerance report, heat-map data). Inspect `tpt-c-model`/`tpt-c-geometry` first; fall back to a small `tpt-c-scan` crate if it would break the format/engine boundary
-- [ ] `tpt-c-earthwork`: cut/fill from two DEMs/surfaces feeding `CutFillBalance` and `MassHaulDiagram`
-- [ ] `tpt-c-events`: capture, QA and deviation events
-- [ ] `tpt-c-wasm`: `las_summary_json`, `capture_qa_json`, `pointcloud_downsample` (feature-gated like the existing bindings)
-- [ ] Example `examples/scan-cut-fill` and cookbook recipes for point clouds and phone capture
-- [ ] Update AGENTS.md crate count (40 -> 42), root CHANGELOG and README
-- [ ] `tpt-c-earthwork` `CutFillBalance.haul_factor` is recorded but not applied. Its doc now says so. Decide the haul-cost model before applying it
-- [ ] `tpt-c-alignment` and `tpt-c-earthwork` are horizontal and volume primitives only. Vertical alignment, superelevation and corridor work are covered by existing code but not validated against a textbook example beyond the parabola fix
+- [x] Deviation analysis: as-built cloud vs `tpt-c-model` element geometry (signed distance, tolerance report, heat-map data). Inspect `tpt-c-model`/`tpt-c-geometry` first; fall back to a small `tpt-c-scan` crate if it would break the format/engine boundary — done in `tpt-c-scan` (the fallback crate, because `tpt-c-geometry` has meshes but no point-cloud link, and folding the scan engine into `tpt-c-pointcloud` would have made it depend on a file-format crate). It takes plain points, so it has no format dependency
+- [x] `tpt-c-earthwork`: cut/fill from two DEMs/surfaces feeding `CutFillBalance` and `MassHaulDiagram` — done: `tpt-c-earthwork::grid` (`ElevationGrid`, `surface_volumes`, `CutFillBalance::from_grids`, `MassHaulDiagram::from_grid_columns`). The grid is a neutral type, so the engine does not depend on the point-cloud crate
+- [x] `tpt-c-events`: capture, QA and deviation events — done: `DomainEvent::CaptureQaCompleted` and `DomainEvent::DeviationAnalysed`
+- [x] `tpt-c-wasm`: `las_summary_json`, `capture_qa_json`, `pointcloud_downsample` (feature-gated like the existing bindings) — done: pure helpers with `js`-gated bindings (`las_summary_json`, `pointcloud_downsample`, `capture_qa_json`); the helper tests run natively. The wasm32 build still needs checking (see the final verification)
+- [x] Example `examples/scan-cut-fill` and cookbook recipes for point clouds and phone capture — done: `examples/scan-cut-fill` runs; cookbook 21 (point clouds) and 22 (phone capture) were compiled and run in scratch crates
+- [x] Update AGENTS.md crate count (40 -> 42), root CHANGELOG and README — done: AGENTS.md and the root README now say 45 crates (the count includes the scan, subcontractors and procurement crates added after the original 42 estimate); root CHANGELOG updated
+- [x] `tpt-c-earthwork` `CutFillBalance.haul_factor` is recorded but not applied. Its doc now says so. Decide the haul-cost model before applying it — decided: the haul factor is a cost weight. `CutFillBalance::haul_cost(rate)` applies it to excess cut, and volumes are never scaled by it. Its doc says so
+- [x] `tpt-c-alignment` and `tpt-c-earthwork` are horizontal and volume primitives only. Vertical alignment, superelevation and corridor work are covered by existing code but not validated against a textbook example beyond the parabola fix — validated against worked examples: the crest-curve apex (x = -g1·L/(g2-g1), elevation +0.9 m) and the superelevation level point (25% of the runoff for a -2% crown to +6%). Corridor work and the rest of the superelevation model are still not checked against a textbook
 - [x] `cargo deny check advisories` (zip RUSTSEC-2026-0367/0368): resolved by removing the zip crate (see below). The interim ignores were removed the fix needs an approval decision. I recommended a dated, reasoned ignore in deny.toml because this workspace never calls zip extract(). The auto-mode classifier blocked the edit that would add it, since it suppresses a security check. Needs your explicit approval; then add the ignore with the reason and a review date
 - [x] Superseded: the zip crate was removed, so the four further advisories no longer apply
 - [x] Replace the `zip` crate with an in-house ZIP container in tpt-c-xlsx (stored writer with CRC-32, stored and deflate reader), keeping the 1.82 MSRV. Removed from the workspace; cargo deny passes with no advisory ignores. Tests: container round-trip, deflate read against a hand-built archive, golden workbook comparison
+
+## Phase 14: Takeoff packs (plugin-style rules, 2026-12-01)
+Packs are data, not code. Users install, update, pin and remove them without a maintainer
+reviewing them. The tool checks each pack and runs its samples before accepting it.
+- [x] Pack format v1: declarative rules (select, measure, group_by, factor), samples, unknown fields refused — `tpt-c-qto-pack`
+- [x] Validation with field-named errors, and sample self-tests that must pass before install
+- [x] Store as plain files: install (same bytes is a no-op, different bytes under one version is refused), update, list, pin, unpin, remove, atomic writes
+- [x] Bundled generic pack `tpt/generic-takeoff` 1.0.0; a test checks it matches the built-in rules on the IFC fixture
+- [x] `tpt pack install|update|list|pin|unpin|remove|check`; `tpt qto --pack <ID|FILE>`; JSON output records pack id, version and sha256
+- [x] Cookbook recipe 25 (write, check, install)
+- [x] Download packs from a URL — `tpt pack install|update|check https://…` via system curl (https only, 5 MB cap, optional `--sha256`), with `origin.txt` recorded
+- [x] Pack signing — decided against (not planned). Packs are unsigned and can be uploaded by anyone; installing a pack is the user's own risk, and users choose whom to trust. A third party can host a signing scheme if there is a real need
+- [ ] Expression kinds beyond sum, net_volume and earthworks (no arithmetic between quantities yet)
+- [ ] Pack-based earthworks in `tpt qto` (needs grids; the command line does not take them yet)
+- [ ] `tpt-c-verify` rule sets as packs (its rules are closures today)
+

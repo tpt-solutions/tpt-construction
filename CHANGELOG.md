@@ -9,6 +9,50 @@ changes are documented in each crate's own `CHANGELOG.md`.
 
 ### Added
 
+- Takeoff packs: `tpt-c-qto-pack` loads versioned rule packs written as JSON data,
+  checks and self-tests them, and stores them like plugins (install, update, pin,
+  unpin, remove). `tpt pack` manages the store, `tpt qto --pack` uses a pack, and
+  the bundled `tpt/generic-takeoff` pack matches the built-in rules. Cookbook recipe 25
+  shows how to write one.
+- Quantity takeoff: `tpt-c-qto-query` (an in-house columnar query engine with SUM,
+  COUNT, GROUP BY, hash joins, lazy columns, and wall-minus-openings deduction),
+  `tpt-c-qto-rules-nz` (NZ takeoff rule set 0.1.0, ten rules; the standard reference
+  is not yet confirmed), and `tpt-c-qto-export` (CSV, JSON with schema validation,
+  purchase-order items, and HTML reports listing source GUIDs). `tpt qto` runs the
+  rules from the command line, and cookbook recipe 23 covers them.
+- `tpt-c-verify`: a constraint engine over the neutral model with versioned rule
+  sets and compliance reports. It ships no regulatory rule content, and cookbook
+  recipe 24 shows it on example checks.
+- `tpt-c-subcontractors` (prequalification, insurance compliance, sub-tier pay
+  applications with pay-when-paid) and `tpt-c-procurement` (vendor status, purchase
+  orders with approval limits, receipts, and three-way invoice matching).
+- `tpt-c-units::summation` (Kahan and Neumaier compensated sums).
+- `tpt-c-geometry`: mesh-level clash detection (`mesh_clash`) and a bounding-volume
+  hierarchy (`bvh`), with a box-clash broad phase that runs 100,000 boxes in about
+  50 ms in release mode.
+- `tpt-c-workflow::clash_issue`, which opens an issue workflow for a clash.
+- `tpt-c-ifc`: openings (`openings`) and material layers, read from the IFC
+  relationships.
+- `tpt-c-model` and `tpt-c-space`: validated insert methods that refuse duplicate
+  ids and non-finite or negative values.
+- `tpt-c-pointcloud`: neutral `PointCloud` with PLY (ASCII and binary), XYZ, PCD
+  (ASCII and binary), uncompressed E57 and LAS readers; voxel, crop and attribute
+  filters; RANSAC plane fitting; PCA normals; grid-minimum ground classification;
+  DEM; regular-grid TIN; cut/fill against a plane or DEM.
+- `tpt-c-capture`: mobile capture ingest and QA: JPEG EXIF reader, ARKit/ARCore
+  frame import, depth maps to point clouds, capture QA (blur, exposure, GSD,
+  overlap, coverage gaps, tracking), Umeyama georeferencing with RMS residuals,
+  and COLMAP text export and `points3D.txt` import.
+- `tpt-c-scan`: scan-to-BIM deviation analysis of points against element meshes,
+  with signed distances, per-element tolerance statistics and a heat-map.
+- `tpt-c-earthwork`: `ElevationGrid`, grid cut/fill (`surface_volumes`,
+  `CutFillBalance::from_grids`), a station-by-station `MassHaulDiagram` from grid
+  columns, and `CutFillBalance::haul_cost`.
+- `tpt-c-events`: `CaptureQaCompleted` and `DeviationAnalysed` domain events.
+- `tpt-c-wasm`: `las_summary_json`, `pointcloud_downsample` and `capture_qa_json`
+  (pure-Rust helpers, with `js`-gated bindings).
+- `examples/scan-cut-fill` and cookbook recipes 21 (point clouds) and 22 (phone
+  capture), each compile-checked and run.
 - `tpt-c-change`: new crate for change control — `ChangeOrder` with a
   guarded review state machine (`Draft → Submitted → UnderReview →
   Approved/Rejected → Implemented/Withdrawn`), `ChangeRegister` with
@@ -37,6 +81,9 @@ changes are documented in each crate's own `CHANGELOG.md`.
   `cargo test --workspace` and all CI gates cover them.
 
 ### Fixed
+- `tpt-c-ifc`: quantity names and values are read at the IFC positions, and
+  relationship readers accept the IFC positions before the legacy ones. Files written
+  to the standard now give quantities, property sets and containment.
 
 - `tpt-c-dxf`: the parser never compiled (type errors in section/entity
   lookahead); parsing is rebuilt around a `(group code, value)` pair list,

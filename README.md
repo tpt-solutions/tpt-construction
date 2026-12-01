@@ -30,11 +30,12 @@ until those checkouts are available locally.
 
 | Item | State |
 |---|---|
-| Library crates | 40 `tpt-c-*` crates — **all** workspace members, all with their own `README.md` and `CHANGELOG.md` |
-| Examples / binaries | 9 — `ifc-import`, `quantity-takeoff`, `estimate-export`, `cpm-schedule`, `earthwork-cut-fill`, `field-execution-e2e`, `field-offline-sync`, `wasm-browser-demo`, and the `tpt` CLI |
+| Library crates | 50 `tpt-c-*` crates — **all** workspace members, all with their own `README.md` and `CHANGELOG.md` |
+| Examples / binaries | 11 — `ifc-import`, `quantity-takeoff`, `estimate-export`, `cpm-schedule`, `earthwork-cut-fill`, `scan-cut-fill`, `field-execution-e2e`, `field-offline-sync`, `wasm-browser-demo`, `starter`, and the `tpt` CLI |
+| Cookbook | 25 recipes in [cookbook/](cookbook/) |
 | Version | `0.1.0` (pre-1.0; APIs may change between releases) |
 | Toolchain | stable Rust, edition 2021 |
-| Tests | `cargo test --workspace --all-features` green (222 tests) |
+| Tests | `cargo test --workspace --all-features` covers every member (run it in CI or locally) |
 | License policy | `cargo deny check licenses` green — no Apache-only crates remain |
 | WASM target | `tpt-c-wasm` is buildable for `wasm32-unknown-unknown` |
 
@@ -85,11 +86,23 @@ curl -s http://127.0.0.1:8090/health        # {"status":"ok"}
 See [cookbook/11-serve-over-http.md](cookbook/11-serve-over-http.md) for the
 full endpoint list.
 
+### CLI: takeoff rules and rule packs
+
+```bash
+cargo run -p tpt -- qto test-data/golden/sample-model.json --format csv
+cargo run -p tpt -- pack check <FILE.json>      # validate and self-test a pack
+```
+
+`tpt qto` runs the NZ takeoff rules over a model (`--openings FILE`,
+`--format json|csv|po-csv|html`). `tpt pack` installs, updates, pins and removes
+versioned rule packs; see [cookbook/23-nz-takeoff-rules-and-export.md](cookbook/23-nz-takeoff-rules-and-export.md)
+and [cookbook/25-write-and-install-a-takeoff-pack.md](cookbook/25-write-and-install-a-takeoff-pack.md).
+
 ### Learning path
 
 - [docs/getting-started.md](docs/getting-started.md) — the smallest
   end-to-end flow (model → takeoff → estimate → export), CLI and library.
-- [cookbook/](cookbook/) — minimal, copy-paste recipes for the common
+- [cookbook/](cookbook/) — 25 minimal, copy-paste recipes for the common
   workflows, with verified outputs.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — dev commands and crate conventions;
   [CHANGELOG.md](CHANGELOG.md) — what changed and when.
@@ -124,6 +137,12 @@ cargo run -p field-execution-e2e
 
 # WASM-facing API demo (IFC import, takeoff, glTF export surface)
 cargo run -p wasm-browser-demo
+
+# Scan-to-BIM deviation analysis: points vs element meshes, with a heat-map
+cargo run -p scan-cut-fill
+
+# Starter: model -> takeoff -> estimate -> xlsx in one binary (copy and adapt)
+cargo run -p starter
 ```
 
 ## Crate naming
@@ -145,12 +164,14 @@ tpt-construction/
 ├── Cargo.toml            # virtual workspace manifest (members + workspace deps)
 ├── crates/               # tpt-c-* libraries (each with README.md + CHANGELOG.md)
 ├── examples/             # runnable end-to-end examples and the `tpt` CLI
-├── cookbook/             # minimal, heavily-commented copy-paste recipes
+├── cookbook/             # 25 minimal, heavily-commented copy-paste recipes
 ├── docs/                 # source-file-header.txt, getting-started.md
 ├── scripts/              # CI helper scripts (workspace membership check)
-└── test-data/            # fixtures: ifc/, bcf/, golden/
-    ├── ifc/sample.ifc
+└── test-data/            # fixtures: ifc/, bcf/, las/, pointcloud/, golden/
+    ├── ifc/              # sample.ifc, openings-materials.ifc
     ├── bcf/markup.bcf
+    ├── las/three-points.las
+    ├── pointcloud/       # cube.ply, cube.pcd
     └── golden/           # sample-model.json, rates.csv, estimate.xlsx
 ```
 
@@ -170,6 +191,9 @@ and crates.io metadata (`categories`/`keywords`).
 | Equipment & sync | `tpt-c-equipment`, `tpt-c-sync`, `tpt-c-events`, `tpt-c-db` |
 | FM & twins | `tpt-c-fm`, `tpt-c-assets`, `tpt-c-maintenance`, `tpt-c-twin`, `tpt-c-space` |
 | Web platform | `tpt-c-wasm`, `tpt-c-api` |
+| Point clouds & capture | `tpt-c-pointcloud`, `tpt-c-capture`, `tpt-c-scan` |
+| Quantity takeoff & compliance | `tpt-c-qto-query`, `tpt-c-qto-rules-nz`, `tpt-c-qto-export`, `tpt-c-verify` |
+| Subcontracts & procurement | `tpt-c-subcontractors`, `tpt-c-procurement` |
 
 ### Crate reference
 
@@ -198,6 +222,16 @@ and crates.io metadata (`categories`/`keywords`).
 | [tpt-c-earned-value](crates/tpt-c-earned-value/README.md) | Earned Value Management: PV/EV/AC, SPI, CPI, TCPI, EAC, ETC, VAC |
 | [tpt-c-earthwork](crates/tpt-c-earthwork/README.md) | Earthwork volumes, shrink/swell, mass haul and volume balancing |
 | [tpt-c-alignment](crates/tpt-c-alignment/README.md) | Horizontal/vertical road alignments, curves, superelevation, stationing, corridor modelling |
+| [tpt-c-pointcloud](crates/tpt-c-pointcloud/README.md) | Neutral point cloud with PLY, PCD, E57, XYZ and LAS readers; voxel, attribute and RANSAC processing; PCA normals; ground classification; DEM, TIN and cut/fill |
+| [tpt-c-capture](crates/tpt-c-capture/README.md) | Mobile photogrammetry and phone LiDAR capture: JPEG EXIF, ARKit/ARCore frames, depth maps, capture QA, Umeyama georeferencing, COLMAP export and import |
+| [tpt-c-scan](crates/tpt-c-scan/README.md) | Scan-to-BIM deviation analysis of points against element meshes, with per-element tolerance statistics and a heat-map |
+| [tpt-c-subcontractors](crates/tpt-c-subcontractors/README.md) | Subcontractor prequalification, insurance compliance tracking, and sub-tier pay applications with retainage and pay-when-paid |
+| [tpt-c-procurement](crates/tpt-c-procurement/README.md) | Vendor approval status, purchase orders with approval limits, goods receipting, and three-way invoice matching |
+| [tpt-c-qto-query](crates/tpt-c-qto-query/README.md) | In-house columnar query engine for takeoff: SUM, COUNT, GROUP BY, hash joins, lazy columns, and wall-minus-openings deduction |
+| [tpt-c-qto-rules-nz](crates/tpt-c-qto-rules-nz/README.md) | Versioned NZ takeoff rule set 0.1.0 (earthworks, concrete by grade, formwork, finishes, net walls); the standard reference is not yet confirmed |
+| [tpt-c-qto-export](crates/tpt-c-qto-export/README.md) | Takeoff export: CSV, JSON with schema validation, purchase-order items, and HTML reports with source GUIDs |
+| [tpt-c-qto-pack](crates/tpt-c-qto-pack/README.md) | Installable, versioned takeoff rule packs as data: validation, self-tests, a plugin-style store (install, update, pin, remove), and the bundled generic pack |
+| [tpt-c-verify](crates/tpt-c-verify/README.md) | Constraint engine over the neutral model with versioned rule sets and compliance reports; ships no regulatory rule content |
 | [tpt-c-field](crates/tpt-c-field/README.md) | Field execution records: daily logs, field reports, work records, manpower, weather, site observations |
 | [tpt-c-workflow](crates/tpt-c-workflow/README.md) | Approval workflows and state machines for RFI, submittal, punch list, issue, change order, notice, transmittal |
 | [tpt-c-documents](crates/tpt-c-documents/README.md) | Document control: documents, drawings, specifications, revisions, transmittals |
@@ -224,7 +258,9 @@ The crate set targets at least 80% of common construction software needs
 | Industry Domain | Covered By |
 |---|---|
 | BIM / model coordination | `tpt-c-ifc`, `tpt-c-bcf`, `tpt-c-gltf`, `tpt-c-model` |
-| Quantity takeoff | `tpt-c-quantities`, `tpt-c-geometry`, `tpt-c-model` |
+| Quantity takeoff | `tpt-c-quantities`, `tpt-c-qto-query`, `tpt-c-qto-rules-nz`, `tpt-c-qto-export`, `tpt-c-qto-pack`, `tpt-c-geometry`, `tpt-c-model` |
+| Model compliance | `tpt-c-verify`, `tpt-c-model` |
+| Clash detection | `tpt-c-geometry`, `tpt-c-workflow` |
 | Estimating | `tpt-c-cost`, `tpt-c-estimating`, `tpt-c-classification` |
 | Cost control | `tpt-c-cost`, `tpt-c-earned-value`, `tpt-c-change` |
 | Scheduling | `tpt-c-schedule`, `tpt-c-risk`, `tpt-c-earned-value` |
@@ -234,7 +270,9 @@ The crate set targets at least 80% of common construction software needs
 | Payment applications | `tpt-c-payapps` |
 | Safety | `tpt-c-safety`, `tpt-c-field` |
 | Civil / earthwork | `tpt-c-geo`, `tpt-c-earthwork`, `tpt-c-alignment` |
-| Survey / point clouds | `tpt-c-las`, `tpt-c-geo` |
+| Survey / point clouds | `tpt-c-las`, `tpt-c-pointcloud`, `tpt-c-capture`, `tpt-c-scan`, `tpt-c-geo` |
+| Subcontracts | `tpt-c-subcontractors`, `tpt-c-payapps` |
+| Procurement | `tpt-c-procurement`, `tpt-c-workflow` |
 | Equipment / IoT | `tpt-c-equipment`, `tpt-c-twin` |
 | Facility management | `tpt-c-fm`, `tpt-c-assets`, `tpt-c-maintenance` |
 | Digital twins | `tpt-c-twin`, `tpt-c-equipment`, `tpt-c-assets` |
@@ -312,14 +350,13 @@ Current direct dependencies (all `MIT OR Apache-2.0`):
 | `serde`, `serde_json` | model and format (de)serialization across the workspace |
 | `thiserror` | library error types |
 | `uuid` (v5/v7) | id generation in `tpt-c-core`, `tpt-c-ids` |
-| `zip` + `flate2` (`rust_backend`, no `zopfli`) | `.xlsx` writing in `tpt-c-xlsx` |
-| `quick-xml` | dev-dependency of `tpt-c-xlsx` (asserts the generated OOXML) |
+| `flate2` (`rust_backend`) | reading deflate entries in `.xlsx` packages (`tpt-c-xlsx`) |
+| `quick-xml` | XML handling in `tpt-c-xlsx`, `tpt-c-estimating`, `tpt-c-pointcloud` (also asserts the generated OOXML in tests) |
 | `wasm-bindgen`, `serde-wasm-bindgen`, `web-sys` | optional, behind `tpt-c-wasm`'s `js` feature |
 
-`cargo deny check licenses` passes with no Apache-only crates left: the earlier
-transitive Apache-only crates (`zopfli` via `rust_xlsxwriter`, `ryu` via `csv`)
-were removed by replacing those dependencies with lightweight in-house
-implementations in `tpt-c-csv` and `tpt-c-xlsx`.
+The `.xlsx` ZIP container is hand-written in `tpt-c-xlsx` rather than using the
+`zip` crate, so the licence check has no Apache-only transitive crates to
+allow.
 
 ### WebAssembly builds
 

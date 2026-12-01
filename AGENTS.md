@@ -20,7 +20,7 @@ Order when fixing CI: `fmt -> clippy -> test -> deny`.
 
 ## Workspace boundaries
 - Root is a virtual manifest (`resolver = "2"`).
-- `crates/` holds `tpt-c-*` libraries (40 crates, all with README/CHANGELOG/categories/keywords); `examples/` holds runnable binaries and the `tpt` CLI; `cookbook/` holds markdown recipes (not workspace members).
+- `crates/` holds `tpt-c-*` libraries (50 crates, all with README/CHANGELOG/categories/keywords); `examples/` holds runnable binaries and the `tpt` CLI; `cookbook/` holds markdown recipes (not workspace members).
 - **Every** `crates/*` directory is listed in `Cargo.toml` `members`; `scripts/check-workspace-members.sh` (run in CI) fails if the lists drift.
 - `tpt-c-change` exists on disk (change orders, revision diffs, registers).
 

@@ -33,5 +33,10 @@ wins.
 | 18 | [Map classification systems](18-map-classification-systems.md) | `tpt-c-classification` |
 | 19 | [Asset register and maintenance](19-asset-register-and-maintenance.md) | `tpt-c-assets`, `tpt-c-maintenance`, `tpt-c-ids` |
 | 20 | [Space occupancy and FM handover](20-space-occupancy-and-fm-handover.md) | `tpt-c-space`, `tpt-c-fm`, `tpt-c-ids` |
+| 21 | [Read, thin and classify a point cloud](21-read-and-thin-a-point-cloud.md) | `tpt-c-pointcloud` |
+| 22 | [Phone capture: quality control and georeferencing](22-phone-capture-qa-and-georeference.md) | `tpt-c-capture` |
+| 23 | [Run the NZ takeoff rules and export the lines](23-nz-takeoff-rules-and-export.md) | `tpt-c-model`, `tpt-c-qto-rules-nz`, `tpt-c-qto-export` |
+| 24 | [Check a model with constraint rules](24-check-a-model-with-constraint-rules.md) | `tpt-c-verify`, `tpt-c-model` |
+| 25 | [Write, check and install a takeoff pack](25-write-and-install-a-takeoff-pack.md) | `tpt` CLI, `tpt-c-qto-pack` |
 
 New to the workspace? Start with [docs/getting-started.md](../docs/getting-started.md).
