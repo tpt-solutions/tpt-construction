@@ -1,0 +1,95 @@
+name: Release
+
+# Builds the `tpt` command-line tool for Windows, macOS and Linux when a
+# version tag (v0.1.0, v0.2.0-rc1, ...) is pushed, and attaches the archives
+# and SHA-256 checksums to a GitHub release.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build tpt
+        shell: bash
+        run: cargo build --release --locked -p tpt --target ${{ matrix.target }}
+      - name: Package
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME}"
+          name="tpt-${version}-${{ matrix.target }}"
+          mkdir -p dist/"$name"
+          bin="target/${{ matrix.target }}/release/tpt"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            bin="${bin}.exe"
+            cp "$bin" dist/"$name"/
+            cp README.md LICENSE-MIT LICENSE-APACHE dist/"$name"/ 2>/dev/null || true
+            (cd dist && 7z a -tzip "$name.zip" "$name" >/dev/null)
+            echo "archive=dist/$name.zip" >> "$GITHUB_OUTPUT"
+          else
+            cp "$bin" dist/"$name"/
+            cp README.md LICENSE-MIT LICENSE-APACHE dist/"$name"/ 2>/dev/null || true
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+            echo "archive=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="target/${{ matrix.target }}/release/tpt"
+          "$bin" --help >/dev/null
+          "$bin" estimate test-data/golden/sample-model.json \
+            --cost-db test-data/golden/rates.csv \
+            --output "$RUNNER_TEMP/estimate.xlsx"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tpt-${{ matrix.target }}
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        shell: bash
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "tpt $GITHUB_REF_NAME" --generate-notes
